@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { fetchProducts, deleteProduct, createProduct, updateProduct, fetchCategories } from '../lib/api';
-import { useCurrency, CURRENCIES } from '../context/CurrencyContext';
+import { useCurrency } from '../context/CurrencyContext';
 import ProductFormModal from './ProductFormModal';
 
 const IMG_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace('/api', '');
@@ -22,9 +22,8 @@ export default function ProductsPanel() {
   const [deleting, setDeleting]         = useState(false);
   const [toast, setToast]               = useState(null);
   const [view, setView]                 = useState('grid');
-  const [currencyOpen, setCurrencyOpen] = useState(false);
 
-  const { currency, setCurrency, currentCurrency, formatPrice } = useCurrency();
+  const { formatPrice } = useCurrency();
 
   useEffect(() => {
     fetchCategories({ type: 'category' }).then(res => {
@@ -123,45 +122,6 @@ export default function ProductsPanel() {
               placeholder="Search products..."
               className="w-full sm:w-52 bg-white/[0.04] border border-white/[0.07] rounded-xl pl-9 pr-4 py-2 text-white text-xs placeholder-white/25 focus:outline-none focus:border-white/20 transition-colors"
             />
-          </div>
-
-          {/* Currency selector */}
-          <div className="relative">
-            <button
-              onClick={() => setCurrencyOpen(o => !o)}
-              className="flex items-center gap-1.5 px-3 py-2 bg-white/[0.04] border border-white/[0.07] rounded-xl text-white/60 hover:text-white hover:bg-white/[0.08] transition-all text-xs font-medium"
-            >
-              <span className="text-sm">{currentCurrency.flag}</span>
-              <span>{currency}</span>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
-                style={{ transform: currencyOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
-                <path d="m6 9 6 6 6-6"/>
-              </svg>
-            </button>
-            {currencyOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setCurrencyOpen(false)} />
-                <div className="absolute top-full right-0 mt-2 bg-[#0e0e0e] border border-white/10 rounded-xl p-1.5 min-w-[200px] z-50 shadow-2xl max-h-72 overflow-y-auto">
-                  <div className="text-white/30 text-[10px] font-medium tracking-widest uppercase px-2 py-1.5">Currency</div>
-                  {CURRENCIES.map(cur => (
-                    <button
-                      key={cur.code}
-                      onClick={() => { setCurrency(cur.code); setCurrencyOpen(false); }}
-                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors ${
-                        currency === cur.code ? 'bg-white/10 text-white' : 'text-white/50 hover:bg-white/[0.05] hover:text-white'
-                      }`}
-                    >
-                      <span className="text-base">{cur.flag}</span>
-                      <span className="text-xs font-medium flex-1">{cur.code}</span>
-                      <span className="text-[10px] text-white/30">{cur.symbol} · {cur.name}</span>
-                      {currency === cur.code && (
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m5 12 5 5 9-9"/></svg>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
           </div>
 
           {/* View toggle */}

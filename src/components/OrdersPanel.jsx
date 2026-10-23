@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { lookupOrder, fetchRecentOrders, updateOrderStatus } from '../lib/api';
+import { useCurrency } from '../context/CurrencyContext';
 
 const CHANNEL_STYLE = {
   whatsapp:     { label: 'WhatsApp',      className: 'bg-[#25D366]/10 text-[#25D366] border-[#25D366]/25' },
@@ -27,6 +28,7 @@ function StatusBadge({ status }) {
 }
 
 function OrderDetail({ order, onClose, onStatusChange, updating }) {
+  const { formatPrice } = useCurrency();
   return (
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-[#0f0f0f] border border-white/[0.08] rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto">
@@ -98,16 +100,16 @@ function OrderDetail({ order, onClose, onStatusChange, updating }) {
                     <p className="text-white text-xs font-medium truncate">{item.name}</p>
                     <p className="text-white/40 text-[11px]">{item.size} · {item.color} · x{item.quantity}</p>
                   </div>
-                  <p className="text-white/70 text-xs font-semibold flex-shrink-0">{item.price}</p>
+                  <p className="text-white/70 text-xs font-semibold flex-shrink-0">{formatPrice(item.price)}</p>
                 </div>
               ))}
             </div>
           </div>
 
           <div className="border-t border-white/[0.06] pt-4 space-y-1.5 text-sm">
-            <div className="flex justify-between text-white/50 text-xs"><span>Subtotal</span><span>{order.subtotal}</span></div>
-            <div className="flex justify-between text-white/50 text-xs"><span>Shipping</span><span>{order.shipping}</span></div>
-            <div className="flex justify-between text-white font-bold"><span>Total</span><span>{order.total}</span></div>
+            <div className="flex justify-between text-white/50 text-xs"><span>Subtotal</span><span>{formatPrice(order.subtotal)}</span></div>
+            <div className="flex justify-between text-white/50 text-xs"><span>Shipping</span><span>{formatPrice(order.shipping)}</span></div>
+            <div className="flex justify-between text-white font-bold"><span>Total</span><span>{formatPrice(order.total)}</span></div>
           </div>
 
           <p className="text-white/25 text-[11px]">Placed {new Date(order.createdAt).toLocaleString()}</p>
@@ -118,6 +120,7 @@ function OrderDetail({ order, onClose, onStatusChange, updating }) {
 }
 
 export default function OrdersPanel() {
+  const { formatPrice } = useCurrency();
   const [orders, setOrders]     = useState([]);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState('');
@@ -220,7 +223,7 @@ export default function OrdersPanel() {
                 </span>
                 <ChannelBadge channel={order.channel} />
                 <StatusBadge status={order.status} />
-                <span className="text-white/70 text-xs font-semibold flex-shrink-0 w-16 text-right">{order.total}</span>
+                <span className="text-white/70 text-xs font-semibold flex-shrink-0 w-20 text-right">{formatPrice(order.total)}</span>
               </button>
             ))}
           </div>

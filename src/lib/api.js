@@ -173,3 +173,24 @@ export async function updateOrderStatus(id, status) {
   });
   return res.json();
 }
+// ── Fits (curated bundles of existing products) ───────────────────────────────
+export async function fetchFits() {
+  // ?all=true so hidden fits still show up here to be toggled back on
+  const res = await fetch(`${BASE}/fits?all=true`, { cache: 'no-store' });
+  return res.json();
+}
+
+export async function createFit(formData) {
+  const res = await fetch(`${BASE}/fits`, { method: 'POST', headers: adminHeaders(), body: formData });
+  return res.json();
+}
+
+export async function updateFit(id, formData) {
+  const res = await fetch(`${BASE}/fits/${id}`, { method: 'PUT', headers: adminHeaders(), body: formData });
+  return res.json();
+}
+
+export async function deleteFit(id) {
+  const res = await fetch(`${BASE}/fits/${id}`, { method: 'DELETE', headers: adminHeaders() });
+  return res.json();
+}

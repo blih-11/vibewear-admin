@@ -234,7 +234,7 @@ export default function ProductFormModal({ product, onClose, onSave }) {
           {/* Price row */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-white/70 text-sm font-medium mb-2">Price (USD) *</label>
+              <label className="block text-white/70 text-sm font-medium mb-2">Price (GHS ₵) *</label>
               <input
                 type="number" step="0.01" min="0"
                 value={form.price}
@@ -245,7 +245,7 @@ export default function ProductFormModal({ product, onClose, onSave }) {
             </div>
             <div>
               <label className="block text-white/70 text-sm font-medium mb-2">
-                Original Price <span className="text-white/30 font-normal">(if on sale)</span>
+                Original Price (GHS ₵) <span className="text-white/30 font-normal">(if on sale)</span>
               </label>
               <input
                 type="number" step="0.01" min="0"
