@@ -194,3 +194,18 @@ export async function deleteFit(id) {
   const res = await fetch(`${BASE}/fits/${id}`, { method: 'DELETE', headers: adminHeaders() });
   return res.json();
 }
+
+// ── Shipping prices ───────────────────────────────────────────────────────────
+export async function fetchShipping() {
+  const res = await fetch(`${BASE}/shipping`);
+  return res.json();
+}
+
+export async function saveShipping({ tiers, freeShippingThreshold }) {
+  const res = await fetch(`${BASE}/shipping`, {
+    method: 'PUT',
+    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ tiers, freeShippingThreshold }),
+  });
+  return res.json();
+}
