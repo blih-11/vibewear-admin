@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { fetchCategories, createCategory } from '../lib/api';
+import { PRESET_SIZES, cleanSizes, isOneSize } from '../lib/sizes';
 
-const ALL_SIZES   = ['XS','S','M','L','XL','XXL','28','30','32','34','36','One Size'];
 const ALL_COLORS  = ['Black','White','Grey','Indigo','Blue'];
 
 const EMPTY = {
   name: '', price: '', originalPrice: '', weight: '', description: '',
-  category: [], sizes: [], colors: [], tags: '',
+  category: [], sizes: [], sizeRequired: null, colors: [], tags: '',
   isNew: false, isSale: false, inStock: true,
 };
 
@@ -101,7 +101,8 @@ export default function ProductFormModal({ product, onClose, onSave }) {
         weight:        product.weight ?? '',
         description:   product.description || '',
         category:      product.category || [],
-        sizes:         product.sizes || [],
+        sizes:         cleanSizes(product.sizes),
+        sizeRequired:  product.sizeRequired ?? cleanSizes(product.sizes).length > 0,
         colors:        product.colors || [],
         tags:          (product.tags || []).join(', '),
         isNew:         product.isNew || false,
@@ -136,11 +137,27 @@ export default function ProductFormModal({ product, onClose, onSave }) {
     }));
   };
 
+  const [customSize, setCustomSize] = useState('');
+  const typedSizes = () => customSize.split(',').map(s => s.trim()).filter(Boolean);
+
+  const addCustomSize = () => {
+    const typed = typedSizes();
+    if (typed.some(isOneSize)) return setError('"One Size" is not a size. Choose "No size needed" instead.');
+    setForm(p => ({ ...p, sizes: cleanSizes([...p.sizes, ...typed]) }));
+    setCustomSize('');
+    setError('');
+  };
+
   const handleSubmit = async () => {
     if (!form.name.trim()) return setError('Product name is required');
     if (!form.price)        return setError('Price is required');
     if (!form.category.length) return setError('Select at least one category');
     if (!isEdit && !imageFiles.length && !imagePreviews.length) return setError('Upload at least one image');
+
+    if (form.sizeRequired === null) return setError('Choose whether this product needs a size');
+    // Include anything still typed in the custom size box
+    const sizes = form.sizeRequired ? cleanSizes([...form.sizes, ...typedSizes()]) : [];
+    if (form.sizeRequired && !sizes.length) return setError('Add at least one size');
 
     setError('');
     setSaving(true);
@@ -152,7 +169,8 @@ export default function ProductFormModal({ product, onClose, onSave }) {
       fd.append('weight',        form.weight || '');
       fd.append('description',   form.description);
       fd.append('category',      JSON.stringify(form.category));
-      fd.append('sizes',         JSON.stringify(form.sizes));
+      fd.append('sizes',         JSON.stringify(sizes));
+      fd.append('sizeRequired',  String(form.sizeRequired));
       fd.append('colors',        JSON.stringify(form.colors));
       fd.append('tags',          JSON.stringify(form.tags.split(',').map(t => t.trim()).filter(Boolean)));
       fd.append('isNew',         form.isNew);
@@ -364,10 +382,27 @@ export default function ProductFormModal({ product, onClose, onSave }) {
           {/* Sizes */}
           <div>
             <label className="block text-white/70 text-sm font-medium mb-2">
-              Sizes <span className="text-white/30 font-normal">(optional)</span>
+              Is a size required?
             </label>
-            <div className="flex flex-wrap gap-2">
-              {ALL_SIZES.map(s => (
+            <div className="flex gap-2 mb-3">
+              {[[true, 'Yes, size required'], [false, 'No size needed']].map(([value, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setForm(p => ({ ...p, sizeRequired: value }))}
+                  className={`px-3 py-1.5 rounded-lg text-sm transition-all ${
+                    form.sizeRequired === value
+                      ? 'bg-white text-black font-medium'
+                      : 'bg-white/5 text-white/60 hover:bg-white/10 border border-white/10'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {form.sizeRequired && (<>
+            <div className="flex flex-wrap gap-2 mb-2">
+              {cleanSizes([...PRESET_SIZES, ...form.sizes]).map(s => (
                 <button
                   key={s}
                   type="button"
@@ -382,6 +417,24 @@ export default function ProductFormModal({ product, onClose, onSave }) {
                 </button>
               ))}
             </div>
+            <div className="flex gap-2">
+              <input
+                value={customSize}
+                onChange={e => setCustomSize(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addCustomSize())}
+                placeholder="Custom sizes, e.g. 42, 43 or 7 1/4"
+                className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/30 focus:outline-none focus:border-white/30 transition-colors"
+              />
+              <button
+                type="button"
+                onClick={addCustomSize}
+                disabled={!customSize.trim()}
+                className="px-4 py-2 rounded-lg bg-white/10 text-white text-sm font-medium hover:bg-white/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                + Add
+              </button>
+            </div>
+            </>)}
           </div>
 
           {/* Colors */}

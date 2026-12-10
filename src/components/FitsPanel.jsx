@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useCurrency } from '../context/CurrencyContext';
 import { fetchProducts, fetchFits, createFit, updateFit, deleteFit } from '../lib/api';
+import { getSizes } from '../lib/sizes';
 
 // Admin panel for "Curated For You" fits — a flat-lay photo + a hand-picked set of
 // EXISTING products. Prices are never typed in here: the total is always the sum of
@@ -217,7 +218,7 @@ function FitForm({ fit, products, onClose, onSaved }) {
                     <img src={p.image} alt="" className="w-10 h-12 object-cover rounded-md flex-shrink-0" />
                     <div className="flex-1 min-w-0">
                       <p className="text-white text-xs font-medium truncate">{p.name}</p>
-                      <p className="text-white/40 text-[11px]">{formatPrice(p.price)}{p.sizes?.length ? ` · ${p.sizes.join(', ')}` : ''}</p>
+                      <p className="text-white/40 text-[11px]">{formatPrice(p.price)}{getSizes(p).length ? ` · ${getSizes(p).join(', ')}` : ''}</p>
                     </div>
                     <span className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] flex-shrink-0 ${on ? 'bg-white text-black border-white' : 'border-white/30'}`}>{on ? '✓' : ''}</span>
                   </button>

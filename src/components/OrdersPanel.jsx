@@ -98,7 +98,7 @@ function OrderDetail({ order, onClose, onStatusChange, updating }) {
                   {item.image && <img src={item.image} alt={item.name} className="w-10 h-12 object-cover rounded-lg flex-shrink-0" />}
                   <div className="flex-1 min-w-0">
                     <p className="text-white text-xs font-medium truncate">{item.name}</p>
-                    <p className="text-white/40 text-[11px]">{item.size} · {item.color} · x{item.quantity}</p>
+                    <p className="text-white/40 text-[11px]">{[item.size, item.color, `x${item.quantity}`].filter(Boolean).join(' · ')}</p>
                   </div>
                   <p className="text-white/70 text-xs font-semibold flex-shrink-0">{formatPrice(item.price)}</p>
                 </div>

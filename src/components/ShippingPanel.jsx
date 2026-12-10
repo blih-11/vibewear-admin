@@ -11,6 +11,7 @@ const kg = (n) => (Number.isFinite(n) ? `${Math.round(n * 100) / 100}kg` : '?');
 export default function ShippingPanel() {
   const [rows, setRows]       = useState([]);
   const [free, setFree]       = useState('');
+  const [rate, setRate]       = useState('');   // price per kg typed by the admin
   const [saved, setSaved]     = useState('');   // JSON snapshot of what's stored, to detect edits
   const [isDefault, setIsDefault] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -42,11 +43,27 @@ export default function ShippingPanel() {
   const edit = (i, field, value) =>
     setRows(rs => rs.map((r, idx) => (idx === i ? { ...r, [field]: value } : r)));
 
+  const priceFor = (maxKg, perKg) => String(Math.round(num(maxKg) * perKg * 100) / 100);
+
+  // The per-kg price the ranges currently follow, or null if they were priced by hand
+  const currentRate = (() => {
+    if (!rows.length) return null;
+    const first = Math.round((num(rows[0].price) / num(rows[0].maxKg)) * 100) / 100;
+    return Number.isFinite(first) && rows.every(r => num(r.price) === Number(priceFor(r.maxKg, first))) ? first : null;
+  })();
+
+  const applyRate = () => {
+    if (!(num(rate) >= 0)) return;
+    setRows(rs => rs.map(r => ({ ...r, price: num(r.maxKg) > 0 ? priceFor(r.maxKg, num(rate)) : r.price })));
+    setRate('');
+    showToast('Prices updated. Press Save to keep them.');
+  };
+
   const addRow = () => {
     const sorted = sortRows(rows);
     const last = sorted[sorted.length - 1];
     const nextKg = last ? Math.round((num(last.maxKg) + 1) * 100) / 100 : 2;
-    setRows([...sorted, { maxKg: String(nextKg), price: last ? last.price : '' }]);
+    setRows([...sorted, { maxKg: String(nextKg), price: currentRate !== null ? priceFor(nextKg, currentRate) : last ? last.price : '' }]);
   };
 
   const removeRow = (i) => setRows(rs => rs.filter((_, idx) => idx !== i));
@@ -121,6 +138,27 @@ export default function ShippingPanel() {
         <div className="flex items-center gap-2 max-w-xs">
           <span className="text-white/50 text-sm">{CURRENCY.symbol}</span>
           <input type="number" min="0" step="1" value={free} onChange={e => setFree(e.target.value)} className={inputCls} />
+        </div>
+      </div>
+
+      {/* Price per kg */}
+      <div className="bg-white/5 border border-white/10 rounded-xl p-4">
+        <label className="block text-white text-sm font-semibold mb-1">Price per kg</label>
+        <p className="text-white/40 text-xs mb-3">
+          Sets every range below to its upper weight × this price. You can still edit any range by hand.
+          {currentRate !== null ? ` Current: ${CURRENCY.symbol}${currentRate} per kg.` : ' Current ranges have custom prices.'}
+        </p>
+        <div className="flex items-center gap-2 max-w-sm">
+          <span className="text-white/50 text-sm">{CURRENCY.symbol}</span>
+          <input type="number" min="0" step="0.5" value={rate} aria-label="Price per kg"
+            placeholder={currentRate !== null ? String(currentRate) : 'e.g. 5'}
+            onChange={e => setRate(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && applyRate()}
+            className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/20 focus:outline-none focus:border-white/40" />
+          <button type="button" onClick={applyRate} disabled={!(num(rate) >= 0)}
+            className="whitespace-nowrap bg-white/10 hover:bg-white/20 text-white text-sm font-medium rounded-lg px-4 py-2 disabled:opacity-30 disabled:cursor-not-allowed">
+            Apply to all
+          </button>
         </div>
       </div>
 
