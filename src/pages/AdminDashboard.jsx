@@ -9,6 +9,7 @@ import InstagramPanel from '../components/InstagramPanel';
 import OrdersPanel from '../components/OrdersPanel';
 import FitsPanel from '../components/FitsPanel';
 import ShippingPanel from '../components/ShippingPanel';
+import LooksPanel from '../components/LooksPanel.jsx';
 
 const NAV = [
   {
@@ -80,6 +81,16 @@ const NAV = [
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 14.25l6-6m4.5-3.493V21.75l-3.75-1.5-3.75 1.5-3.75-1.5-3.75 1.5V4.757c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0c1.1.128 1.907 1.077 1.907 2.185zM9.75 9h.008v.008H9.75V9zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM14.25 12h.008v.008h-.008V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'looks',
+    label: 'Shop the Look',
+    desc: 'Photos + their products',
+    icon: (
+      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.41a2.25 2.25 0 013.182 0l2.909 2.91M3.75 19.5h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5z" />
       </svg>
     ),
   },
@@ -226,6 +237,7 @@ export default function AdminDashboard() {
           {active === 'fits'      && <FitsPanel />}
           {active === 'instagram' && <InstagramPanel />}
           {active === 'orders'    && <OrdersPanel />}
+          {active === 'looks'     && <LooksPanel />}
           {active === 'shipping'  && <ShippingPanel />}
         </main>
       </div>

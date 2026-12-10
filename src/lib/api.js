@@ -209,3 +209,25 @@ export async function saveShipping({ tiers, freeShippingThreshold }) {
   });
   return res.json();
 }
+
+// ── Shop the Look (a photo + the products in it) ────────────────────────────
+export async function fetchLooks() {
+  // ?all=true so hidden looks still show up here to be toggled back on
+  const res = await fetch(`${BASE}/looks?all=true`, { cache: 'no-store' });
+  return res.json();
+}
+
+export async function createLook(formData) {
+  const res = await fetch(`${BASE}/looks`, { method: 'POST', headers: adminHeaders(), body: formData });
+  return res.json();
+}
+
+export async function updateLook(id, formData) {
+  const res = await fetch(`${BASE}/looks/${id}`, { method: 'PUT', headers: adminHeaders(), body: formData });
+  return res.json();
+}
+
+export async function deleteLook(id) {
+  const res = await fetch(`${BASE}/looks/${id}`, { method: 'DELETE', headers: adminHeaders() });
+  return res.json();
+}
