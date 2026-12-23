@@ -1,0 +1,82 @@
+{
+  "_readme": "Copy of the store's src/data/studioTemplates.json (templates only). Keep the two in sync when you add a template.",
+  "templates": [
+    {
+      "id": "jacket",
+      "slot": "outer",
+      "include": [
+        "jacket",
+        "coat",
+        "windbreaker",
+        "bomber",
+        "parka"
+      ],
+      "exclude": [
+        "vest"
+      ],
+      "enabled": false
+    },
+    {
+      "id": "hoodie",
+      "slot": "top",
+      "include": [
+        "hoodie",
+        "hoody"
+      ],
+      "exclude": [
+        "jacket"
+      ],
+      "enabled": false
+    },
+    {
+      "id": "crewneck",
+      "slot": "top",
+      "include": [
+        "crewneck",
+        "sweatshirt",
+        "sweater",
+        "jumper"
+      ],
+      "exclude": [
+        "hoodie",
+        "jacket"
+      ],
+      "enabled": false
+    },
+    {
+      "id": "tee",
+      "slot": "top",
+      "include": [
+        "tee",
+        "t-shirt",
+        "tshirt"
+      ],
+      "exclude": [
+        "tank",
+        "sleeveless",
+        "hoodie",
+        "sweater",
+        "sweatshirt",
+        "jacket",
+        "vest",
+        "polo",
+        "crewneck"
+      ]
+    },
+    {
+      "id": "pants",
+      "slot": "bottom",
+      "include": [
+        "pant",
+        "jean",
+        "trouser",
+        "cargo",
+        "chino"
+      ],
+      "exclude": [
+        "short",
+        "skirt"
+      ]
+    }
+  ]
+}

@@ -57,6 +57,26 @@ export async function updateProduct(id, formData) {
   return res.json();
 }
 
+// Flip in/out of stock with a tiny JSON request (no form, no images).
+export async function setProductStock(id, inStock) {
+  const res = await fetch(`${BASE}/products/${id}/stock`, {
+    method: 'PATCH',
+    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ inStock }),
+  });
+  return res.json();
+}
+
+// Build Your Fit curation for one product: { enabled: true|false|null, template: 'hoodie'|null }
+export async function setProductStudio(id, patch) {
+  const res = await fetch(`${BASE}/products/${id}/studio`, {
+    method: 'PATCH',
+    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(patch),
+  });
+  return res.json();
+}
+
 export async function deleteProduct(id) {
   const res = await fetch(`${BASE}/products/${id}`, {
     method: 'DELETE',

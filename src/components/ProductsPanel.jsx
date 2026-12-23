@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { fetchProducts, deleteProduct, createProduct, updateProduct, fetchCategories } from '../lib/api';
+import { fetchProducts, deleteProduct, createProduct, updateProduct, setProductStock, fetchCategories } from '../lib/api';
 import { useCurrency } from '../context/CurrencyContext';
 import ProductFormModal from './ProductFormModal';
 
@@ -15,6 +15,7 @@ export default function ProductsPanel() {
   const [loading, setLoading]           = useState(true);
   const [error, setError]               = useState('');
   const [search, setSearch]             = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [category, setCategory]         = useState('all');
   const [categoryOptions, setCategoryOptions] = useState([{ val: 'all', label: 'All Products' }]);
   const [modal, setModal]               = useState(null);
@@ -33,10 +34,15 @@ export default function ProductsPanel() {
     });
   }, []);
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 350);
+    return () => clearTimeout(t);
+  }, [search]);
+
   const load = useCallback(() => {
     setLoading(true);
     const params = {};
-    if (search) params.search = search;
+    if (debouncedSearch) params.search = debouncedSearch;
     if (category !== 'all') params.category = category;
     fetchProducts(params)
       .then(res => {
@@ -56,7 +62,7 @@ export default function ProductsPanel() {
       })
       .catch(() => setError("Cannot connect to server. Make sure it's running on port 4000."))
       .finally(() => setLoading(false));
-  }, [search, category]);
+  }, [debouncedSearch, category]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -69,12 +75,33 @@ export default function ProductsPanel() {
     const res = id ? await updateProduct(id, formData) : await createProduct(formData);
     if (!res.success) throw new Error(res.message || 'Save failed');
     setModal(null);
-    load();
+    // Use the saved product the server returned instead of re-downloading the whole list
+    if (res.product) {
+      setProducts(prev => id
+        ? prev.map(p => (p._id === id ? res.product : p))
+        : [res.product, ...prev]);
+    } else {
+      load();
+    }
     // Newly created products sort first, but if the admin had scrolled down the grid
     // before opening "Add Product", they'd never actually see it land there — scroll
     // back to top so the new product is immediately visible.
     if (!id) window.scrollTo({ top: 0, behavior: 'smooth' });
     showToast(id ? 'Product updated successfully' : 'Product added successfully');
+  };
+
+  // Optimistic in/out-of-stock toggle: the UI flips instantly, rolls back on failure.
+  const handleToggleStock = async (product) => {
+    const next = !product.inStock;
+    setProducts(prev => prev.map(p => (p._id === product._id ? { ...p, inStock: next } : p)));
+    try {
+      const res = await setProductStock(product._id, next);
+      if (!res.success) throw new Error(res.message);
+      showToast(next ? 'Marked in stock' : 'Marked out of stock');
+    } catch {
+      setProducts(prev => prev.map(p => (p._id === product._id ? { ...p, inStock: !next } : p)));
+      showToast('Could not update stock', 'error');
+    }
   };
 
   const handleDelete = async () => {
@@ -83,7 +110,7 @@ export default function ProductsPanel() {
     const res = await deleteProduct(deleteTarget._id);
     setDeleting(false);
     setDeleteTarget(null);
-    if (res.success) { load(); showToast('Product deleted'); }
+    if (res.success) { setProducts(prev => prev.filter(p => p._id !== deleteTarget._id)); showToast('Product deleted'); }
     else setError(res.message);
   };
 
@@ -279,9 +306,9 @@ export default function ProductsPanel() {
                     <div className="flex gap-1.5 flex-wrap">
                       {p.isNew && <span className="bg-white/10 text-white/60 text-[10px] px-2 py-0.5 rounded-md">New</span>}
                       {p.isSale && <span className="bg-red-500/10 text-red-400 text-[10px] px-2 py-0.5 rounded-md">Sale</span>}
-                      <span className={`text-[10px] px-2 py-0.5 rounded-md ${p.inStock ? 'bg-emerald-500/10 text-emerald-400' : 'bg-white/5 text-white/30'}`}>
+                      <button type="button" title="Click to toggle stock" onClick={() => handleToggleStock(p)} className={`text-[10px] px-2 py-0.5 rounded-md ${p.inStock ? 'bg-emerald-500/10 text-emerald-400' : 'bg-white/5 text-white/30'}`}>
                         {p.inStock ? 'In Stock' : 'Out'}
-                      </span>
+                      </button>
                     </div>
                   </td>
                   <td className="px-5 py-3">

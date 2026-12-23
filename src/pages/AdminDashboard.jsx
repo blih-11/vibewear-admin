@@ -9,6 +9,7 @@ import InstagramPanel from '../components/InstagramPanel';
 import OrdersPanel from '../components/OrdersPanel';
 import FitsPanel from '../components/FitsPanel';
 import ShippingPanel from '../components/ShippingPanel';
+import StudioPanel from '../components/StudioPanel';
 import LooksPanel from '../components/LooksPanel.jsx';
 
 const NAV = [
@@ -59,6 +60,16 @@ const NAV = [
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3" />
+      </svg>
+    ),
+  },
+  {
+    id: 'studio',
+    label: 'Build Your Fit',
+    desc: 'Tops & bottoms for the 3D studio',
+    icon: (
+      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4 2.245 4.5 4.5 0 008.4-2.245c0-.399-.078-.78-.22-1.128zm0 0a15.998 15.998 0 003.388-1.62m-5.043-.025a15.994 15.994 0 011.622-3.395m3.42 3.42a15.995 15.995 0 004.764-4.648l3.876-5.814a1.151 1.151 0 00-1.597-1.597L14.146 6.32a15.996 15.996 0 00-4.649 4.763m3.42 3.42a6.776 6.776 0 00-3.42-3.42" />
       </svg>
     ),
   },
@@ -235,6 +246,7 @@ export default function AdminDashboard() {
           {active === 'products'  && <ProductsPanel />}
           {active === 'sections'  && <SectionsPanel />}
           {active === 'fits'      && <FitsPanel />}
+          {active === 'studio'    && <StudioPanel />}
           {active === 'instagram' && <InstagramPanel />}
           {active === 'orders'    && <OrdersPanel />}
           {active === 'looks'     && <LooksPanel />}
