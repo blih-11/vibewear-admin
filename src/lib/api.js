@@ -67,6 +67,17 @@ export async function setProductStock(id, inStock) {
   return res.json();
 }
 
+// Quick edit of the limited-quantity fields from the product list.
+// stockQty: number (0+) or null (not tracked). maxPerOrder: number (1+) or null (no cap).
+export async function setProductLimits(id, { stockQty, maxPerOrder }) {
+  const res = await fetch(`${BASE}/products/${id}/limits`, {
+    method: 'PATCH',
+    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ stockQty, maxPerOrder }),
+  });
+  return res.json();
+}
+
 // Build Your Fit curation for one product: { enabled: true|false|null, template: 'hoodie'|null }
 export async function setProductStudio(id, patch) {
   const res = await fetch(`${BASE}/products/${id}/studio`, {

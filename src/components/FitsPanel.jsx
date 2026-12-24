@@ -118,7 +118,7 @@ function FitForm({ fit, products, onClose, onSaved }) {
   );
   const total = selectedProducts.reduce((s, p) => s + p.price, 0);
 
-  const legacy = products.filter(p => p.category?.includes('fullfit'));
+  const legacy = products.filter(p => p.category?.includes('curated-for-you'));
   const filtered = products.filter(p => p.name.toLowerCase().includes(search.toLowerCase()));
   const toggle = (id) => setSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
@@ -204,7 +204,7 @@ function FitForm({ fit, products, onClose, onSaved }) {
               <button type="button"
                 onClick={() => setSelected(prev => [...new Set([...prev, ...legacy.map(p => p._id)])])}
                 className="w-full mt-1 text-left text-[11px] text-white/60 bg-white/[0.04] hover:bg-white/[0.08] rounded-lg px-3 py-2">
-                + Add the {legacy.length} existing “Full Fits” product{legacy.length === 1 ? '' : 's'} (they still show on the homepage as single items until bundled)
+                + Add the {legacy.length} “Curated For You” product{legacy.length === 1 ? '' : 's'} (they still show on the homepage as single items until bundled)
               </button>
             )}
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products…"

@@ -10,7 +10,7 @@ export const TYPE_LABEL = {
 export const parseTypes = (value) => String(value || '').split(',').map((s) => s.trim()).filter(Boolean);
 export const byId = (id) => TEMPLATES.find((t) => t.id === id) || null;
 
-const haystack = (p) => [...(p.category || []), ...(p.tags || []), p.name || ''].join(' ').toLowerCase();
+const haystack = (p) => [...(p.category || []), ...(p.tags || []).filter(t => !String(t).startsWith('pos:')), p.name || ''].join(' ').toLowerCase();
 const hasAny = (text, terms = []) => terms.some((t) => new RegExp(`\\b${t}s?\\b`, 'i').test(text));
 export const autoTemplate = (p) => TEMPLATES.find((t) => hasAny(haystack(p), t.include) && !hasAny(haystack(p), t.exclude)) || null;
 

@@ -127,7 +127,7 @@ export default function AdminDashboard() {
 
       {/* ── Sidebar ─────────────────────────────────────────────────── */}
       <aside className={`
-        fixed lg:static inset-y-0 left-0 z-40 w-64 bg-[#0f0f0f] border-r border-white/[0.06]
+        fixed lg:sticky lg:top-0 lg:h-screen inset-y-0 left-0 z-40 w-64 bg-[#0f0f0f] border-r border-white/[0.06]
         flex flex-col transition-transform duration-300
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
       `}>
@@ -145,7 +145,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 p-3 space-y-0.5">
+        <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-0.5">
           <p className="text-white/20 text-[10px] tracking-widest uppercase px-3 pt-4 pb-2">Navigation</p>
           {NAV.map(item => (
             <button

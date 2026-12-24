@@ -1,15 +1,26 @@
+import { visibleTags, isPositionTag } from '../lib/sectionOrder';
 import { useState, useEffect, useRef } from 'react';
-import { fetchCategories, createCategory } from '../lib/api';
+import { fetchCategories, createCategory, deleteCategory } from '../lib/api';
 import { PRESET_SIZES, cleanSizes, isOneSize } from '../lib/sizes';
-import StudioTypePicker from './StudioTypePicker';
-import { autoTemplate, parseTypes } from '../lib/studio';
 
 const ALL_COLORS  = ['Black','White','Grey','Indigo','Blue'];
+
+// Trims, drops blanks and repeats ignoring case, so "black" doesn't sit next to "Black".
+function cleanColors(list) {
+  const seen = new Map();
+  [...ALL_COLORS, ...list].forEach(c => {
+    const name = String(c).trim();
+    if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+  });
+  const wanted = new Set(list.map(c => String(c).trim().toLowerCase()));
+  return [...seen].filter(([key]) => wanted.has(key)).map(([, name]) => name);
+}
 
 const EMPTY = {
   name: '', price: '', originalPrice: '', weight: '', description: '',
   category: [], sizes: [], sizeRequired: null, colors: [], tags: '',
   isNew: false, isSale: false, inStock: true,
+  stockQty: '', maxPerOrder: '', limitedEdition: false, // limited quantity: stockQty blank = 1 unit, maxPerOrder blank = no extra cap
 };
 
 // Cloudinary's own account cap sits at 10MB/image (independent of anything our
@@ -94,14 +105,21 @@ export default function ProductFormModal({ product, onClose, onSave }) {
     }
   };
 
-  // Build Your Fit type(s) for this product
-  const [studioPick, setStudioPick] = useState({ hidden: false, types: [] });
-  const studioTouched = useRef(false);
+  const handleDeleteCategory = async (cat) => {
+    if (!window.confirm(`Delete "${cat.name}"? It will be removed for all products. The products themselves are not deleted.`)) return;
+    try {
+      const res = await deleteCategory(cat._id);
+      if (!res.success) throw new Error(res.message || 'Could not delete');
+      setForm(p => ({ ...p, category: p.category.filter(s => s !== cat.slug) }));
+      loadCategories();
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Could not delete');
+    }
+  };
 
   useEffect(() => {
     if (product) {
-      setStudioPick({ hidden: product.studio?.enabled === false, types: parseTypes(product.studio?.template) });
-      studioTouched.current = false;
       setForm({
         name:          product.name || '',
         price:         product.price || '',
@@ -112,10 +130,13 @@ export default function ProductFormModal({ product, onClose, onSave }) {
         sizes:         cleanSizes(product.sizes),
         sizeRequired:  product.sizeRequired ?? cleanSizes(product.sizes).length > 0,
         colors:        product.colors || [],
-        tags:          (product.tags || []).join(', '),
+        tags:          visibleTags(product).join(', '),
         isNew:         product.isNew || false,
         isSale:        product.isSale || false,
         inStock:       product.inStock !== false,
+        stockQty:      product.stockQty ?? '',
+        maxPerOrder:   product.maxPerOrder ?? '',
+        limitedEdition: product.limitedEdition || false,
       });
       setImagePreviews(product.images || (product.image ? [product.image] : []));
     }
@@ -156,6 +177,14 @@ export default function ProductFormModal({ product, onClose, onSave }) {
     setError('');
   };
 
+  const [customColor, setCustomColor] = useState('');
+  const typedColors = () => customColor.split(',').map(c => c.trim()).filter(Boolean);
+
+  const addCustomColor = () => {
+    setForm(p => ({ ...p, colors: cleanColors([...p.colors, ...typedColors()]) }));
+    setCustomColor('');
+  };
+
   const handleSubmit = async () => {
     if (!form.name.trim()) return setError('Product name is required');
     if (!form.price)        return setError('Price is required');
@@ -179,11 +208,18 @@ export default function ProductFormModal({ product, onClose, onSave }) {
       fd.append('category',      JSON.stringify(form.category));
       fd.append('sizes',         JSON.stringify(sizes));
       fd.append('sizeRequired',  String(form.sizeRequired));
-      fd.append('colors',        JSON.stringify(form.colors));
-      fd.append('tags',          JSON.stringify(form.tags.split(',').map(t => t.trim()).filter(Boolean)));
+      // Include anything still typed in the custom color box
+      fd.append('colors',        JSON.stringify(cleanColors([...form.colors, ...typedColors()])));
+      fd.append('tags',          JSON.stringify([
+        ...form.tags.split(',').map(t => t.trim()).filter(Boolean),
+        ...(product?.tags || []).filter(isPositionTag), // home section positions
+      ]));
       fd.append('isNew',         form.isNew);
       fd.append('isSale',        form.isSale);
       fd.append('inStock',       form.inStock);
+      fd.append('stockQty',      form.stockQty === '' ? '' : String(Math.max(0, Math.floor(Number(form.stockQty) || 0))));
+      fd.append('maxPerOrder',   form.maxPerOrder === '' ? '' : String(Math.max(1, Math.floor(Number(form.maxPerOrder) || 1))));
+      fd.append('limitedEdition', form.limitedEdition);
 
       if (imageFiles.length > 0) {
         imageFiles.forEach(f => fd.append('images', f));
@@ -193,13 +229,7 @@ export default function ProductFormModal({ product, onClose, onSave }) {
         fd.append('images', JSON.stringify(product.images || []));
       }
 
-      // Only send the studio setting when the admin changed it
-      const studioPatch = !studioTouched.current ? null : {
-        enabled: studioPick.hidden ? false : studioPick.types.length ? true : null,
-        template: studioPick.types.join(',') || null,
-      };
-
-      await onSave(fd, product?._id, studioPatch);
+      await onSave(fd, product?._id);
     } catch (err) {
       setError(err.message || 'Something went wrong');
     } finally {
@@ -320,8 +350,8 @@ export default function ProductFormModal({ product, onClose, onSave }) {
             <label className="block text-white/70 text-sm font-medium mb-2">Category *</label>
             <div className="flex flex-wrap gap-2 mb-2">
               {categories.map(cat => (
+                <span key={cat._id} className="inline-flex items-center gap-1">
                 <button
-                  key={cat._id}
                   type="button"
                   onClick={() => toggleArr('category', cat.slug)}
                   className={`px-4 py-2 rounded-xl text-sm font-medium transition-all capitalize ${
@@ -332,6 +362,9 @@ export default function ProductFormModal({ product, onClose, onSave }) {
                 >
                   {cat.name}
                 </button>
+                <button type="button" onClick={() => handleDeleteCategory(cat)} title={`Delete ${cat.name}`} aria-label={`Delete ${cat.name}`}
+                  className="w-6 h-6 rounded-md text-white/30 hover:text-red-400 hover:bg-red-500/10 text-xs">✕</button>
+                </span>
               ))}
             </div>
             <div className="flex gap-2">
@@ -360,8 +393,8 @@ export default function ProductFormModal({ product, onClose, onSave }) {
             </label>
             <div className="flex flex-wrap gap-2 mb-2">
               {sections.map(sec => (
+                <span key={sec._id} className="inline-flex items-center gap-1">
                 <button
-                  key={sec._id}
                   type="button"
                   onClick={() => toggleArr('category', sec.slug)}
                   className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
@@ -372,6 +405,12 @@ export default function ProductFormModal({ product, onClose, onSave }) {
                 >
                   {sec.name}
                 </button>
+                {/* The built-in homepage sections stay: the homepage and Home Sections tab rely on them */}
+                {!['new-arrivals', 'sales', 'top-products', 'curated-for-you'].includes(sec.slug) && (
+                  <button type="button" onClick={() => handleDeleteCategory(sec)} title={`Delete ${sec.name}`} aria-label={`Delete ${sec.name}`}
+                    className="w-6 h-6 rounded-md text-white/30 hover:text-red-400 hover:bg-red-500/10 text-xs">✕</button>
+                )}
+                </span>
               ))}
             </div>
             <div className="flex gap-2">
@@ -456,8 +495,8 @@ export default function ProductFormModal({ product, onClose, onSave }) {
             <label className="block text-white/70 text-sm font-medium mb-2">
               Colors <span className="text-white/30 font-normal">(optional)</span>
             </label>
-            <div className="flex flex-wrap gap-2">
-              {ALL_COLORS.map(c => (
+            <div className="flex flex-wrap gap-2 mb-2">
+              {[...ALL_COLORS, ...form.colors.filter(c => !ALL_COLORS.includes(c))].map(c => (
                 <button
                   key={c}
                   type="button"
@@ -471,6 +510,23 @@ export default function ProductFormModal({ product, onClose, onSave }) {
                   {c}
                 </button>
               ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                value={customColor}
+                onChange={e => setCustomColor(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addCustomColor())}
+                placeholder="New colors, e.g. Red, Olive Green"
+                className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/30 focus:outline-none focus:border-white/30 transition-colors"
+              />
+              <button
+                type="button"
+                onClick={addCustomColor}
+                disabled={!customColor.trim()}
+                className="px-4 py-2 rounded-lg bg-white/10 text-white text-sm font-medium hover:bg-white/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                + Add
+              </button>
             </div>
           </div>
 
@@ -487,16 +543,37 @@ export default function ProductFormModal({ product, onClose, onSave }) {
             />
           </div>
 
-          {/* Build Your Fit */}
-          <div>
-            <label className="block text-white/70 text-sm font-medium mb-2">
-              Build Your Fit <span className="text-white/30 font-normal">(pick one or more)</span>
-            </label>
-            <StudioTypePicker
-              value={studioPick}
-              onChange={(v) => { studioTouched.current = true; setStudioPick(v); }}
-              auto={autoTemplate({ name: form.name, category: form.category, tags: form.tags.split(',').map(t => t.trim()) })}
-            />
+          {/* Limited quantity */}
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-3">
+            <div>
+              <p className="text-white/70 text-sm font-medium">Limited quantity <span className="text-white/30 font-normal">(optional)</span></p>
+              <p className="text-white/35 text-xs mt-0.5">Blank means 1 unit. Enter a higher number to sell more.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="block text-white/50 text-xs mb-1">Units available</span>
+                <input
+                  type="number" min="0" step="1" inputMode="numeric"
+                  value={form.stockQty}
+                  onChange={e => setForm(p => ({ ...p, stockQty: e.target.value }))}
+                  placeholder="1"
+                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white placeholder-white/25 focus:outline-none focus:border-white/30"
+                />
+              </label>
+              <label className="block">
+                <span className="block text-white/50 text-xs mb-1">Max per order</span>
+                <input
+                  type="number" min="1" step="1" inputMode="numeric"
+                  value={form.maxPerOrder}
+                  onChange={e => setForm(p => ({ ...p, maxPerOrder: e.target.value }))}
+                  placeholder="e.g. 2"
+                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white placeholder-white/25 focus:outline-none focus:border-white/30"
+                />
+              </label>
+            </div>
+            <p className="text-white/30 text-[11px] leading-relaxed">
+              The count goes down with each order and the product switches to Out of Stock when it reaches 0. Setting units to 0 sells it out now.
+            </p>
           </div>
 
           {/* Toggles */}
@@ -505,6 +582,7 @@ export default function ProductFormModal({ product, onClose, onSave }) {
               { key: 'isNew', label: '🆕 Mark as New' },
               { key: 'isSale', label: '🏷️ On Sale' },
               { key: 'inStock', label: '✅ In Stock' },
+              { key: 'limitedEdition', label: '🔥 Limited Edition' },
             ].map(({ key, label }) => (
               <button
                 key={key}

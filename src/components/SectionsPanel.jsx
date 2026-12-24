@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { fetchProducts, updateProduct } from '../lib/api';
 import { useCurrency } from '../context/CurrencyContext';
+import { cleanSizes } from '../lib/sizes';
+import { positionOf, sortBySection, tagsWithPosition } from '../lib/sectionOrder';
 
 const IMG_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace('/api', '');
 
@@ -15,35 +17,71 @@ const HOME_SECTIONS = [
   {
     slug: 'new-arrivals',
     label: 'New Arrivals',
-    fallback: (products) => products.filter(p => p.isNew),
+    limit: 8,
+    fallback: (products) => sortBySection(products.filter(p => p.isNew), 'new-arrivals'),
     fallbackNote: 'Nothing tagged yet — the homepage is currently falling back to products marked "New" (isNew).',
   },
   {
-    slug: 'fullfit',
+    slug: 'curated-for-you',
     label: 'Curated For You',
+    limit: 6, // outfit bundles (Fits tab) are shown first and share these slots
     fallback: () => [],
     fallbackNote: 'Nothing tagged yet — this section is hidden on the homepage until at least one product is tagged.',
   },
   {
     slug: 'sales',
-    label: 'Sales',
+    label: 'Sales (not on the homepage)',
+    limit: Infinity,
     fallback: (products) => products.filter(p => p.isSale),
-    fallbackNote: 'Nothing tagged yet — the homepage is currently falling back to products marked "On Sale" (isSale).',
+    fallbackNote: 'The homepage has no Sales section. The Sales link in the store menu lists products marked "On Sale".',
   },
   {
     slug: 'top-products',
     label: 'Top Products',
-    fallback: (products) => products,
-    fallbackNote: 'Nothing tagged yet — the homepage is currently falling back to showing every product.',
-    noLimit: true, // the homepage shows every matching product here, not just the first 10
+    fallback: (products) => sortBySection(
+      products.some(p => p.category?.includes('new-arrivals')) ? products.filter(p => p.category?.includes('new-arrivals')) : products.filter(p => p.isNew),
+      'new-arrivals').slice(8),
+    fallbackNote: 'Nothing tagged yet: the homepage shows New Arrivals that did not fit in the first 8. Free slots are always filled this way.',
+    limit: 8,
   },
 ];
+
+// The server's PUT replaces the whole product, so send every field back, not just the changed ones.
+function productForm(p, category, tags) {
+  const fd = new FormData();
+  const sizes = cleanSizes(p.sizes);
+  const fields = {
+    name: p.name,
+    price: p.price,
+    originalPrice: p.originalPrice ?? '',
+    weight: p.weight ?? '',
+    description: p.description || '',
+    category: JSON.stringify(category),
+    sizes: JSON.stringify(sizes),
+    sizeRequired: p.sizeRequired ?? sizes.length > 0,
+    colors: JSON.stringify(p.colors || []),
+    tags: JSON.stringify(tags),
+    isNew: !!p.isNew,
+    isSale: !!p.isSale,
+    inStock: p.inStock !== false,
+    rating: p.rating ?? 5,
+    reviews: p.reviews ?? 0,
+    stockQty: p.stockQty ?? '',
+    maxPerOrder: p.maxPerOrder ?? '',
+    limitedEdition: !!p.limitedEdition,
+    image: p.image || '',
+    images: JSON.stringify(p.images || []),
+  };
+  Object.entries(fields).forEach(([key, value]) => fd.append(key, String(value)));
+  return fd;
+}
 
 export default function SectionsPanel() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState('');
-  const [removingKey, setRemovingKey] = useState(null); // `${productId}:${slug}` while a removal is in flight
+  const [saving, setSaving]     = useState(false);
+  const [picks, setPicks]       = useState({}); // "add a product" choices, by section slug
   const [toast, setToast]       = useState(null);
   const { formatPrice } = useCurrency();
 
@@ -65,40 +103,37 @@ export default function SectionsPanel() {
     setTimeout(() => setToast(null), 2500);
   };
 
-  // Untags a product from a section — sends a full update (not just the category
-  // field) since the server's PUT route expects name/price/etc. on every update
-  // and would otherwise blank them out.
-  const removeFromSection = async (product, slug) => {
-    const key = `${product._id}:${slug}`;
-    setRemovingKey(key);
+  // Puts `productId` at `position` (1-based) in a section, or takes it out (position null),
+  // then renumbers the section and saves only the products that changed.
+  const placeInSection = async (productId, slug, position) => {
+    setSaving(true);
     try {
-      const fd = new FormData();
-      fd.append('name', product.name);
-      fd.append('category', JSON.stringify((product.category || []).filter(c => c !== slug)));
-      fd.append('price', product.price);
-      if (product.originalPrice != null) fd.append('originalPrice', product.originalPrice);
-      fd.append('isNew', String(!!product.isNew));
-      fd.append('isSale', String(!!product.isSale));
-      fd.append('inStock', String(product.inStock !== false));
-      fd.append('rating', product.rating ?? 5);
-      fd.append('reviews', product.reviews ?? 0);
-      fd.append('sizes', JSON.stringify(product.sizes || []));
-      fd.append('colors', JSON.stringify(product.colors || []));
-      fd.append('description', product.description || '');
-      fd.append('tags', JSON.stringify(product.tags || []));
+      // Fresh copy first, so we never write back an old stock number.
+      const latest = await fetchProducts();
+      if (!latest.success) throw new Error('Could not load products');
+      const target = latest.products.find(p => p._id === productId);
+      if (!target) throw new Error('Product no longer exists');
 
-      const res = await updateProduct(product._id, fd);
-      if (!res.success) throw new Error(res.message || 'Could not update product');
+      const order = sortBySection(latest.products.filter(p => p._id !== productId && p.category?.includes(slug)), slug);
+      if (position) order.splice(position - 1, 0, target);
 
-      // Optimistic local update so the grid re-renders immediately without a refetch
-      setProducts(prev => prev.map(p => p._id === product._id
-        ? { ...p, category: (p.category || []).filter(c => c !== slug) }
-        : p));
-      showToast(`Removed from section`);
+      const changes = order
+        .map((p, i) => ({ p, position: i + 1 }))
+        .filter(c => positionOf(c.p, slug) !== c.position || !c.p.category?.includes(slug));
+      if (!position) changes.push({ p: target, position: null });
+
+      for (const { p, position: at } of changes) {
+        const others = (p.category || []).filter(c => c !== slug);
+        const res = await updateProduct(p._id, productForm(p, at ? [...others, slug] : others, tagsWithPosition(p, slug, at)));
+        if (!res.success) throw new Error(res.message || 'Could not update product');
+      }
+      showToast(position ? 'Section updated' : 'Removed from section');
     } catch (err) {
-      showToast(err.message || 'Could not remove product', 'error');
+      showToast(err.message || 'Could not update section', 'error');
     } finally {
-      setRemovingKey(null);
+      const res = await fetchProducts().catch(() => null);
+      if (res?.success) setProducts(res.products);
+      setSaving(false);
     }
   };
 
@@ -135,7 +170,10 @@ export default function SectionsPanel() {
       )}
 
       {HOME_SECTIONS.map(section => {
-        const tagged = products.filter(p => p.category?.includes(section.slug));
+        const tagged = sortBySection(products.filter(p => p.category?.includes(section.slug)), section.slug);
+        const others = products.filter(p => !p.category?.includes(section.slug));
+        const pick = picks[section.slug] || {};
+        const setPick = (patch) => setPicks(prev => ({ ...prev, [section.slug]: { ...prev[section.slug], ...patch } }));
         const isUsingFallback = tagged.length === 0;
         const shown = isUsingFallback ? section.fallback(products) : tagged;
 
@@ -160,48 +198,64 @@ export default function SectionsPanel() {
             )}
 
             <div className="p-5">
+              <div className="flex flex-wrap gap-2 mb-4">
+                <select value={pick.id || ''} onChange={e => setPick({ id: e.target.value })}
+                  className="flex-1 min-w-0 bg-[#111] border border-white/10 rounded-lg px-3 py-2 text-xs text-white">
+                  <option value="">Add a product…</option>
+                  {others.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
+                </select>
+                <select value={pick.position || 1} onChange={e => setPick({ position: Number(e.target.value) })}
+                  className="bg-[#111] border border-white/10 rounded-lg px-3 py-2 text-xs text-white">
+                  {Array.from({ length: tagged.length + 1 }, (_, i) => <option key={i} value={i + 1}>Position {i + 1}</option>)}
+                </select>
+                <button disabled={!pick.id || saving}
+                  onClick={async () => { await placeInSection(pick.id, section.slug, pick.position || 1); setPick({ id: '' }); }}
+                  className="px-4 py-2 rounded-lg bg-white text-black text-xs font-semibold disabled:opacity-40">
+                  {saving ? 'Saving…' : 'Add'}
+                </button>
+              </div>
               {shown.length === 0 ? (
                 <p className="text-white/25 text-sm text-center py-6">No products available to show.</p>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                  {(section.noLimit ? shown : shown.slice(0, 10)).map(p => {
-                    const removing = removingKey === `${p._id}:${section.slug}`;
+                  {(isUsingFallback ? shown.slice(0, section.limit) : shown).map((p, index) => {
+                    const offPage = index >= section.limit;
                     return (
-                      <div key={p._id} className="group">
+                      <div key={p._id} className={offPage ? 'group opacity-40' : 'group'}>
                         <div className="relative aspect-[3/4] rounded-lg overflow-hidden bg-white/[0.03] border border-white/[0.06]">
                           <img src={imgSrc(p)} alt={p.name} className="w-full h-full object-cover" />
                           {/* Only real tagged products can be removed — fallback filler isn't
                               actually tagged into this section, so there's nothing to untag. */}
                           {!isUsingFallback && (
                             <button
-                              onClick={() => removeFromSection(p, section.slug)}
-                              disabled={removing}
+                              onClick={() => placeInSection(p._id, section.slug, null)}
+                              disabled={saving}
                               title="Remove from this section"
-                              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 backdrop-blur text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-500 disabled:opacity-60"
+                              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 backdrop-blur text-white flex items-center justify-center lg:opacity-0 lg:group-hover:opacity-100 transition-opacity hover:bg-red-500 disabled:opacity-60"
                             >
-                              {removing ? (
-                                <svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24">
-                                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-                                </svg>
-                              ) : (
-                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
+                              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
                                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                                 </svg>
-                              )}
                             </button>
                           )}
                         </div>
                         <p className="text-white text-xs font-medium mt-1.5 line-clamp-1">{p.name}</p>
                         <p className="text-white/30 text-[11px]">{formatPrice(p.price)}</p>
+                        {!isUsingFallback && (
+                          <select value={index + 1} disabled={saving}
+                            onChange={e => placeInSection(p._id, section.slug, Number(e.target.value))}
+                            className="w-full mt-1 bg-[#111] border border-white/10 rounded-md px-1.5 py-1 text-[11px] text-white">
+                            {tagged.map((_, i) => <option key={i} value={i + 1}>Position {i + 1}</option>)}
+                          </select>
+                        )}
                       </div>
                     );
                   })}
                 </div>
               )}
-              {!section.noLimit && shown.length > 10 && (
+              {shown.length > section.limit && (
                 <p className="text-white/25 text-[11px] mt-3">
-                  +{shown.length - 10} more — the homepage only shows the first 10.
+                  The homepage only shows the first {section.limit}{isUsingFallback ? '' : '; faded products are not shown'}.
                 </p>
               )}
             </div>

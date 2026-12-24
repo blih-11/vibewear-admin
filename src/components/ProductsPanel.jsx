@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { fetchProducts, deleteProduct, createProduct, updateProduct, setProductStock, fetchCategories, setProductStudio } from '../lib/api';
+import { fetchProducts, deleteProduct, createProduct, updateProduct, setProductStock, setProductLimits, fetchCategories } from '../lib/api';
 import { useCurrency } from '../context/CurrencyContext';
 import ProductFormModal from './ProductFormModal';
 
@@ -71,20 +71,9 @@ export default function ProductsPanel() {
     setTimeout(() => setToast(null), 3000);
   };
 
-  const handleSave = async (formData, id, studioPatch) => {
+  const handleSave = async (formData, id) => {
     const res = id ? await updateProduct(id, formData) : await createProduct(formData);
     if (!res.success) throw new Error(res.message || 'Save failed');
-    // The studio type is saved separately. If only that fails, the product is still saved, so don't throw
-    // (retrying "Add Product" would create it twice).
-    let studioError = '';
-    const savedId = res.product?._id || id;
-    if (studioPatch && savedId) {
-      try {
-        const st = await setProductStudio(savedId, studioPatch);
-        if (!st.success) throw new Error(st.message || 'not saved');
-        if (res.product) res.product = { ...res.product, studio: { ...(res.product.studio || {}), ...studioPatch } };
-      } catch (e) { studioError = e.message || 'not saved'; }
-    }
     setModal(null);
     // Use the saved product the server returned instead of re-downloading the whole list
     if (res.product) {
@@ -99,7 +88,6 @@ export default function ProductsPanel() {
     // back to top so the new product is immediately visible.
     if (!id) window.scrollTo({ top: 0, behavior: 'smooth' });
     showToast(id ? 'Product updated successfully' : 'Product added successfully');
-    if (studioError) window.alert(`The product was saved, but the Build Your Fit type was not: ${studioError}`);
   };
 
   // Optimistic in/out-of-stock toggle: the UI flips instantly, rolls back on failure.
@@ -113,6 +101,24 @@ export default function ProductsPanel() {
     } catch {
       setProducts(prev => prev.map(p => (p._id === product._id ? { ...p, inStock: !next } : p)));
       showToast('Could not update stock', 'error');
+    }
+  };
+
+  // Save "units available" / "max per order" from the list. Optimistic, rolls back on failure.
+  // A tracked quantity also decides stock: 0 = out of stock, anything above 0 = in stock.
+  const handleSaveLimits = async (product, { stockQty, maxPerOrder }) => {
+    const before = { stockQty: product.stockQty ?? null, maxPerOrder: product.maxPerOrder ?? null, inStock: product.inStock };
+    const inStock = stockQty === null ? product.inStock : stockQty > 0;
+    setProducts(prev => prev.map(p => (p._id === product._id ? { ...p, stockQty, maxPerOrder, inStock } : p)));
+    try {
+      const res = await setProductLimits(product._id, { stockQty, maxPerOrder });
+      if (!res.success) throw new Error(res.message);
+      showToast('Quantity limits saved');
+      return true;
+    } catch (e) {
+      setProducts(prev => prev.map(p => (p._id === product._id ? { ...p, ...before } : p)));
+      showToast(e.message || 'Could not save limits', 'error');
+      return false;
     }
   };
 
@@ -237,7 +243,9 @@ export default function ProductsPanel() {
                   <div className="absolute top-2 left-2 flex gap-1 flex-wrap">
                     {p.isNew && <span className="bg-white text-black text-[10px] font-bold px-1.5 py-0.5 rounded-md">NEW</span>}
                     {p.isSale && <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md">SALE</span>}
-                    {!p.inStock && <span className="bg-black/60 text-white/60 text-[10px] px-1.5 py-0.5 rounded-md backdrop-blur-sm">OUT</span>}
+                    {p.limitedEdition && <span className="bg-amber-400 text-black text-[10px] font-bold px-1.5 py-0.5 rounded-md">LIMITED</span>}
+                    {p.stockQty > 1 && <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md backdrop-blur-sm ${p.stockQty <= 5 ? 'bg-amber-500/90 text-black' : 'bg-black/60 text-white/80'}`}>{p.stockQty} LEFT</span>}
+                    {!p.inStock && <span className="bg-black/60 text-white/60 text-[10px] px-1.5 py-0.5 rounded-md backdrop-blur-sm">{p.stockQty === 0 ? 'SOLD OUT' : 'OUT'}</span>}
                   </div>
                   <div className="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                     <button onClick={() => setModal(p)} className="w-9 h-9 bg-white rounded-xl flex items-center justify-center hover:bg-white/90 transition-colors shadow-lg" title="Edit">
@@ -321,6 +329,8 @@ export default function ProductsPanel() {
                       <button type="button" title="Click to toggle stock" onClick={() => handleToggleStock(p)} className={`text-[10px] px-2 py-0.5 rounded-md ${p.inStock ? 'bg-emerald-500/10 text-emerald-400' : 'bg-white/5 text-white/30'}`}>
                         {p.inStock ? 'In Stock' : 'Out'}
                       </button>
+                      {p.limitedEdition && <span className="bg-amber-400/15 text-amber-300 text-[10px] px-2 py-0.5 rounded-md">Limited</span>}
+                      <LimitChip product={p} onSave={(v) => handleSaveLimits(p, v)} />
                     </div>
                   </td>
                   <td className="px-5 py-3">
@@ -415,6 +425,48 @@ export default function ProductsPanel() {
           {toast.msg}
         </div>
       )}
+    </div>
+  );
+}
+
+// "12 left · max 2" chip on a product row. Click it to change the numbers in place.
+function LimitChip({ product, onSave }) {
+  const [open, setOpen] = useState(false);
+  const [qty, setQty] = useState('');
+  const [max, setMax] = useState('');
+  const [saving, setSaving] = useState(false);
+  const tracked = product.stockQty != null && product.stockQty !== 1; // 1 is the default: no label
+  const capped = product.maxPerOrder != null;
+
+  const begin = () => { setQty(product.stockQty ?? ''); setMax(product.maxPerOrder ?? ''); setOpen(true); };
+  const save = async () => {
+    setSaving(true);
+    const toInt = (v, min) => (v === '' || v === null ? null : Math.max(min, Math.floor(Number(v) || 0)));
+    const ok = await onSave({ stockQty: toInt(qty, 0), maxPerOrder: toInt(max, 1) });
+    setSaving(false);
+    if (ok) setOpen(false);
+  };
+
+  if (!open) {
+    const low = tracked && product.stockQty > 0 && product.stockQty <= 5;
+    return (
+      <button
+        type="button" onClick={begin} title="Set units available and max per order"
+        className={`text-[10px] px-2 py-0.5 rounded-md border border-dashed ${tracked ? (product.stockQty === 0 ? 'border-red-400/40 text-red-300' : low ? 'border-amber-400/50 text-amber-300' : 'border-white/20 text-white/60') : 'border-white/10 text-white/30 hover:text-white/60'}`}
+      >
+        {tracked ? (product.stockQty === 0 ? 'Sold out' : `${product.stockQty} left`) : 'Set limit'}
+        {capped && ` · max ${product.maxPerOrder}`}
+      </button>
+    );
+  }
+  return (
+    <div className="flex items-center gap-1.5 bg-white/[0.06] border border-white/15 rounded-lg px-2 py-1">
+      <input type="number" min="0" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="units" aria-label="Units available"
+        className="w-14 bg-transparent text-white text-[11px] placeholder-white/30 focus:outline-none" />
+      <input type="number" min="1" value={max} onChange={(e) => setMax(e.target.value)} placeholder="max/order" aria-label="Max per order"
+        className="w-16 bg-transparent text-white text-[11px] placeholder-white/30 focus:outline-none" />
+      <button type="button" disabled={saving} onClick={save} className="text-[11px] text-emerald-300 hover:text-emerald-200">{saving ? '…' : 'Save'}</button>
+      <button type="button" disabled={saving} onClick={() => setOpen(false)} className="text-[11px] text-white/40 hover:text-white/70">✕</button>
     </div>
   );
 }
