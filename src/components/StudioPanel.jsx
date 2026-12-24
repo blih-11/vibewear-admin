@@ -1,27 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchProducts, setProductStudio } from '../lib/api';
-import studio from '../data/studioTemplates.json';
+import StudioTypePicker from './StudioTypePicker';
+import { TEMPLATES, autoTemplate, byId, parseTypes } from '../lib/studio';
 
 // Admin > Build Your Fit. Decides which products appear on the store's Build Your Fit page and which 3D garment
-// shape each one is dressed on.
-//   Automatic  - the studio recognises the product by its name / category / tags (e.g. "Denim Jeans" -> pants).
-//   Added      - you forced it in and chose its garment type.
+// shape(s) each one is dressed on.
+//   Automatic  - nothing set: the studio recognises the product by its name / category / tags.
+//   Added      - you chose its type(s); this always wins over automatic.
 //   Removed    - you kept it out, even though it would match automatically.
 // (Not to be confused with "Fits" = the Curated For You bundles on the home page.)
 
-const TEMPLATES = studio.templates;
-const SLOT_LABEL = { top: 'Tops', bottom: 'Bottoms', outer: 'Jackets' };
-const tplById = (id) => TEMPLATES.find((t) => t.id === id) || null;
-
-const haystack = (p) => [...(p.category || []), ...(p.tags || []), p.name || ''].join(' ').toLowerCase();
-const hasAny = (text, terms = []) => terms.some((t) => new RegExp(`\\b${t}s?\\b`, 'i').test(text));
-const autoTemplate = (p) => TEMPLATES.find((t) => hasAny(haystack(p), t.include) && !hasAny(haystack(p), t.exclude)) || null;
+const SLOT_LABEL = { top: 'Tops', bottom: 'Bottoms' };
 
 // What the store will do with this product.
 function stateOf(p) {
   const s = p.studio || {};
   const auto = autoTemplate(p);
-  const tpl = tplById(s.template) || auto;
+  const chosen = parseTypes(s.template).map(byId).filter(Boolean);
+  // chosen types win; show the first one that has a 3D model
+  const tpl = chosen.length ? chosen.find((t) => t.enabled !== false) || chosen[0] : auto;
   let status;
   if (s.enabled === false) status = 'removed';
   else if (s.enabled === true) status = tpl ? 'added' : 'incomplete';
@@ -77,7 +74,7 @@ export default function StudioPanel() {
   const rows = useMemo(() => products.map((p) => ({ p, s: stateOf(p) })), [products]);
 
   const counts = useMemo(() => {
-    const c = { top: 0, bottom: 0, outer: 0, notBuilt: 0 };
+    const c = { top: 0, bottom: 0, notBuilt: 0 };
     rows.forEach(({ s }) => { if (s.live) c[s.tpl.slot] += 1; else if (s.inStudio) c.notBuilt += 1; });
     return c;
   }, [rows]);
@@ -106,7 +103,7 @@ export default function StudioPanel() {
       </p>
 
       <div className="flex flex-wrap gap-2 mb-4">
-        {['top', 'bottom', 'outer'].map((k) => (
+        {['top', 'bottom'].map((k) => (
           <div key={k} className="px-3 py-2 rounded-xl bg-[#0f0f0f] border border-white/[0.06] text-xs">
             <span className="text-white/40">{SLOT_LABEL[k]} live </span><span className="text-white font-semibold">{counts[k]}</span>
           </div>
@@ -154,17 +151,17 @@ export default function StudioPanel() {
                   </div>
                 </div>
 
-                <select
-                  value={p.studio?.template || ''} disabled={working}
-                  onChange={(e) => save(p, { template: e.target.value || null })}
-                  className="bg-[#161616] border border-white/10 text-white/80 text-xs rounded-lg px-2.5 py-2 w-44"
-                  title="Which 3D garment this product is dressed on"
-                >
-                  <option value="">{s.auto ? `Auto: ${s.auto.id}` : 'Choose type…'}</option>
-                  {TEMPLATES.map((t) => (
-                    <option key={t.id} value={t.id}>{t.id} · {SLOT_LABEL[t.slot]}{t.enabled === false ? ' (not built)' : ''}</option>
-                  ))}
-                </select>
+                <div className="basis-full order-last">
+                  <StudioTypePicker
+                    disabled={working}
+                    auto={s.auto}
+                    value={{ hidden: p.studio?.enabled === false, types: parseTypes(p.studio?.template) }}
+                    onChange={(v) => save(p, {
+                      enabled: v.hidden ? false : v.types.length ? true : null,
+                      template: v.types.join(',') || null,
+                    })}
+                  />
+                </div>
 
                 {s.inStudio ? (
                   <button disabled={working} onClick={() => save(p, { enabled: false })}

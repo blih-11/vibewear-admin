@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { fetchProducts, deleteProduct, createProduct, updateProduct, setProductStock, fetchCategories } from '../lib/api';
+import { fetchProducts, deleteProduct, createProduct, updateProduct, setProductStock, fetchCategories, setProductStudio } from '../lib/api';
 import { useCurrency } from '../context/CurrencyContext';
 import ProductFormModal from './ProductFormModal';
 
@@ -71,9 +71,20 @@ export default function ProductsPanel() {
     setTimeout(() => setToast(null), 3000);
   };
 
-  const handleSave = async (formData, id) => {
+  const handleSave = async (formData, id, studioPatch) => {
     const res = id ? await updateProduct(id, formData) : await createProduct(formData);
     if (!res.success) throw new Error(res.message || 'Save failed');
+    // The studio type is saved separately. If only that fails, the product is still saved, so don't throw
+    // (retrying "Add Product" would create it twice).
+    let studioError = '';
+    const savedId = res.product?._id || id;
+    if (studioPatch && savedId) {
+      try {
+        const st = await setProductStudio(savedId, studioPatch);
+        if (!st.success) throw new Error(st.message || 'not saved');
+        if (res.product) res.product = { ...res.product, studio: { ...(res.product.studio || {}), ...studioPatch } };
+      } catch (e) { studioError = e.message || 'not saved'; }
+    }
     setModal(null);
     // Use the saved product the server returned instead of re-downloading the whole list
     if (res.product) {
@@ -88,6 +99,7 @@ export default function ProductsPanel() {
     // back to top so the new product is immediately visible.
     if (!id) window.scrollTo({ top: 0, behavior: 'smooth' });
     showToast(id ? 'Product updated successfully' : 'Product added successfully');
+    if (studioError) window.alert(`The product was saved, but the Build Your Fit type was not: ${studioError}`);
   };
 
   // Optimistic in/out-of-stock toggle: the UI flips instantly, rolls back on failure.

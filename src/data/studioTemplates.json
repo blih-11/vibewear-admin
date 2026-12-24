@@ -1,47 +1,66 @@
 {
-  "_readme": "Copy of the store's src/data/studioTemplates.json (templates only). Keep the two in sync when you add a template.",
+  "_readme": "Copy of the store's src/data/studioTemplates.json (matching words only). Keep the two in sync.",
   "templates": [
     {
+      "id": "tank",
+      "slot": "top",
+      "include": [
+        "sleeveless",
+        "tank",
+        "vest"
+      ],
+      "exclude": [
+        "jacket",
+        "hoodie"
+      ]
+    },
+    {
       "id": "jacket",
-      "slot": "outer",
+      "slot": "top",
       "include": [
         "jacket",
-        "coat",
-        "windbreaker",
         "bomber",
+        "windbreaker",
+        "coat",
         "parka"
       ],
       "exclude": [
-        "vest"
-      ],
-      "enabled": false
+        "vest",
+        "sleeveless"
+      ]
     },
     {
       "id": "hoodie",
       "slot": "top",
       "include": [
         "hoodie",
-        "hoody"
+        "hoody",
+        "hooded sweatshirt"
       ],
       "exclude": [
-        "jacket"
-      ],
-      "enabled": false
+        "jacket",
+        "vest"
+      ]
     },
     {
-      "id": "crewneck",
+      "id": "longsleeve",
       "slot": "top",
       "include": [
-        "crewneck",
-        "sweatshirt",
-        "sweater",
-        "jumper"
+        "long sleeve",
+        "long-sleeve",
+        "longsleeve",
+        "long sleeved",
+        "long-sleeved"
       ],
       "exclude": [
         "hoodie",
-        "jacket"
-      ],
-      "enabled": false
+        "sweater",
+        "sweatshirt",
+        "jacket",
+        "vest",
+        "polo",
+        "crewneck"
+      ]
     },
     {
       "id": "tee",
@@ -64,6 +83,21 @@
       ]
     },
     {
+      "id": "crewneck",
+      "slot": "top",
+      "include": [
+        "crewneck",
+        "sweatshirt",
+        "sweater",
+        "jumper"
+      ],
+      "exclude": [
+        "hoodie",
+        "jacket"
+      ],
+      "enabled": false
+    },
+    {
       "id": "pants",
       "slot": "bottom",
       "include": [
@@ -77,6 +111,15 @@
         "short",
         "skirt"
       ]
+    },
+    {
+      "id": "shorts",
+      "slot": "bottom",
+      "include": [
+        "shorts"
+      ],
+      "exclude": [],
+      "enabled": false
     }
   ]
 }

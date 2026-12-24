@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { fetchCategories, createCategory } from '../lib/api';
 import { PRESET_SIZES, cleanSizes, isOneSize } from '../lib/sizes';
+import StudioTypePicker from './StudioTypePicker';
+import { autoTemplate, parseTypes } from '../lib/studio';
 
 const ALL_COLORS  = ['Black','White','Grey','Indigo','Blue'];
 
@@ -92,8 +94,14 @@ export default function ProductFormModal({ product, onClose, onSave }) {
     }
   };
 
+  // Build Your Fit type(s) for this product
+  const [studioPick, setStudioPick] = useState({ hidden: false, types: [] });
+  const studioTouched = useRef(false);
+
   useEffect(() => {
     if (product) {
+      setStudioPick({ hidden: product.studio?.enabled === false, types: parseTypes(product.studio?.template) });
+      studioTouched.current = false;
       setForm({
         name:          product.name || '',
         price:         product.price || '',
@@ -185,7 +193,13 @@ export default function ProductFormModal({ product, onClose, onSave }) {
         fd.append('images', JSON.stringify(product.images || []));
       }
 
-      await onSave(fd, product?._id);
+      // Only send the studio setting when the admin changed it
+      const studioPatch = !studioTouched.current ? null : {
+        enabled: studioPick.hidden ? false : studioPick.types.length ? true : null,
+        template: studioPick.types.join(',') || null,
+      };
+
+      await onSave(fd, product?._id, studioPatch);
     } catch (err) {
       setError(err.message || 'Something went wrong');
     } finally {
@@ -470,6 +484,18 @@ export default function ProductFormModal({ product, onClose, onSave }) {
               onChange={e => setForm(p => ({ ...p, tags: e.target.value }))}
               placeholder="tops, tee, streetwear"
               className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-white/30 transition-colors"
+            />
+          </div>
+
+          {/* Build Your Fit */}
+          <div>
+            <label className="block text-white/70 text-sm font-medium mb-2">
+              Build Your Fit <span className="text-white/30 font-normal">(pick one or more)</span>
+            </label>
+            <StudioTypePicker
+              value={studioPick}
+              onChange={(v) => { studioTouched.current = true; setStudioPick(v); }}
+              auto={autoTemplate({ name: form.name, category: form.category, tags: form.tags.split(',').map(t => t.trim()) })}
             />
           </div>
 

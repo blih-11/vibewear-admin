@@ -148,22 +148,22 @@ function LookForm({ look, products, onClose, onSaved }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-auto">
-      <div className="bg-[#0f0f0f] border border-white/10 rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-auto">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.06] sticky top-0 bg-[#0f0f0f] z-10">
+    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-4">
+      <div className="bg-[#0f0f0f] border border-white/10 rounded-2xl w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-white/[0.06] shrink-0">
           <h2 className="text-white font-bold">{look ? 'Edit Look' : 'New Look'}</h2>
           <button onClick={onClose} className="text-white/40 hover:text-white text-xl leading-none">×</button>
         </div>
 
-        <div className="p-6 grid md:grid-cols-2 gap-6">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 content-start">
           {/* Left: photo + what's selected */}
-          <div className="space-y-4">
+          <div className="space-y-4 min-w-0">
             <div>
               <label className="text-white/40 text-xs uppercase tracking-wider">Look photo (portrait works best)</label>
               <label className="mt-1 block cursor-pointer border border-dashed border-white/15 rounded-xl overflow-hidden hover:border-white/30">
                 {preview
-                  ? <img src={preview} alt="" className="w-full aspect-[3/4] object-cover bg-white/[0.03]" />
-                  : <div className="aspect-[3/4] flex items-center justify-center text-white/30 text-sm">Click to upload</div>}
+                  ? <img src={preview} alt="" className="block w-full h-[42dvh] md:h-auto md:aspect-[3/4] object-contain md:object-cover bg-white/[0.03]" />
+                  : <div className="h-[42dvh] md:h-auto md:aspect-[3/4] flex items-center justify-center text-white/30 text-sm">Click to upload</div>}
                 <input type="file" accept="image/*" onChange={onFile} className="hidden" />
               </label>
             </div>
@@ -181,11 +181,11 @@ function LookForm({ look, products, onClose, onSaved }) {
           </div>
 
           {/* Right: product picker */}
-          <div>
+          <div className="min-w-0">
             <label className="text-white/40 text-xs uppercase tracking-wider">Products in this look ({selected.length})</label>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products…"
               className="w-full mt-1 mb-2 bg-white/[0.05] border border-white/10 rounded-xl px-3 py-2 text-white text-sm outline-none focus:border-white/30" />
-            <div className="max-h-[480px] overflow-auto space-y-1 pr-1">
+            <div className="md:max-h-[480px] md:overflow-auto space-y-1 md:pr-1">
               {filtered.map(p => {
                 const on = selected.includes(p._id);
                 return (
@@ -204,7 +204,7 @@ function LookForm({ look, products, onClose, onSaved }) {
           </div>
         </div>
 
-        <div className="px-6 py-4 border-t border-white/[0.06] flex items-center gap-3 sticky bottom-0 bg-[#0f0f0f]">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-white/[0.06] flex flex-wrap items-center gap-3 shrink-0">
           {error && <p className="text-red-400 text-xs flex-1">{error}</p>}
           <div className="flex-1" />
           <button onClick={onClose} className="px-4 py-2 text-sm text-white/50 hover:text-white">Cancel</button>
