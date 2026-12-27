@@ -27,6 +27,9 @@ export default function StudioTypePicker({ value, onChange, auto, disabled }) {
           ))}
         </div>
       ))}
+      {value.types.includes('jacket') && value.types.includes('tank') && (
+        <p className="text-emerald-400 text-[11px]">Jacket + Sleeveless shows as one Vest in the store.</p>
+      )}
       {value.types.some((id) => byId(id)?.enabled === false) && (
         <p className="text-amber-400 text-[11px]">A type marked “not built” has no 3D model yet, so the store skips it.</p>
       )}

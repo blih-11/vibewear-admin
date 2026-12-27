@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchProducts, setProductStudio } from '../lib/api';
 import StudioTypePicker from './StudioTypePicker';
-import { TEMPLATES, autoTemplate, byId, parseTypes } from '../lib/studio';
+import { TEMPLATES, autoTemplate, byId, combine, parseTypes } from '../lib/studio';
 
 // Admin > Build Your Fit. Decides which products appear on the store's Build Your Fit page and which 3D garment
 // shape(s) each one is dressed on.
@@ -16,7 +16,7 @@ const SLOT_LABEL = { top: 'Tops', bottom: 'Bottoms' };
 function stateOf(p) {
   const s = p.studio || {};
   const auto = autoTemplate(p);
-  const chosen = parseTypes(s.template).map(byId).filter(Boolean);
+  const chosen = combine(parseTypes(s.template)).map(byId).filter(Boolean);
   // chosen types win; show the first one that has a 3D model
   const tpl = chosen.length ? chosen.find((t) => t.enabled !== false) || chosen[0] : auto;
   let status;

@@ -5,12 +5,16 @@ import studio from '../data/studioTemplates.json';
 export const TEMPLATES = studio.templates;
 export const TYPE_LABEL = {
   tee: 'Short sleeve', longsleeve: 'Long sleeve', tank: 'Sleeveless', hoodie: 'Hoodie',
-  jacket: 'Jacket', crewneck: 'Crewneck', pants: 'Pants', shorts: 'Shorts',
+  jacket: 'Jacket', vest: 'Vest', crewneck: 'Crewneck', pants: 'Pants', shorts: 'Shorts',
 };
 export const parseTypes = (value) => String(value || '').split(',').map((s) => s.trim()).filter(Boolean);
+// Types that describe ONE garment together, e.g. Jacket + Sleeveless = a vest.
+const COMBOS = [{ all: ['jacket', 'tank'], make: 'vest' }];
+export const combine = (ids) => COMBOS.reduce((list, c) => (c.all.every((id) => list.includes(id))
+  ? [c.make, ...list.filter((id) => !c.all.includes(id))] : list), ids);
 export const byId = (id) => TEMPLATES.find((t) => t.id === id) || null;
 
-const haystack = (p) => [...(p.category || []), ...(p.tags || []).filter(t => !String(t).startsWith('pos:')), p.name || ''].join(' ').toLowerCase();
+const haystack = (p) => [...(p.category || []), ...(p.tags || []), p.name || ''].join(' ').toLowerCase();
 const hasAny = (text, terms = []) => terms.some((t) => new RegExp(`\\b${t}s?\\b`, 'i').test(text));
 export const autoTemplate = (p) => TEMPLATES.find((t) => hasAny(haystack(p), t.include) && !hasAny(haystack(p), t.exclude)) || null;
 

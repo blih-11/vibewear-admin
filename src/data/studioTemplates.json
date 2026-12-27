@@ -2,16 +2,26 @@
   "_readme": "Copy of the store's src/data/studioTemplates.json (matching words only). Keep the two in sync.",
   "templates": [
     {
+      "id": "vest",
+      "slot": "top",
+      "include": [
+        "vest",
+        "gilet",
+        "sleeveless jacket"
+      ],
+      "exclude": []
+    },
+    {
       "id": "tank",
       "slot": "top",
       "include": [
         "sleeveless",
-        "tank",
-        "vest"
+        "tank"
       ],
       "exclude": [
         "jacket",
-        "hoodie"
+        "hoodie",
+        "vest"
       ]
     },
     {
@@ -98,6 +108,18 @@
       "enabled": false
     },
     {
+      "id": "shorts",
+      "slot": "bottom",
+      "include": [
+        "shorts",
+        "jorts",
+        "short pants"
+      ],
+      "exclude": [
+        "skirt"
+      ]
+    },
+    {
       "id": "pants",
       "slot": "bottom",
       "include": [
@@ -111,15 +133,6 @@
         "short",
         "skirt"
       ]
-    },
-    {
-      "id": "shorts",
-      "slot": "bottom",
-      "include": [
-        "shorts"
-      ],
-      "exclude": [],
-      "enabled": false
     }
   ]
 }
