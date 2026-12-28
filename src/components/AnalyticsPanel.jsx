@@ -51,6 +51,15 @@ function StatCard({ label, value, sub, icon, gradient, trend }) {
 }
 
 // ── Main ─────────────────────────────────────────────────────────────────────
+// "iPhone · Safari" from the browser's user agent. Visits recorded earlier have none.
+function deviceLabel(ua) {
+  if (!ua) return 'No email';
+  const pick = (list) => list.find(([, re]) => re.test(ua))?.[0];
+  const device = pick([['iPhone', /iPhone/], ['iPad', /iPad/], ['Android', /Android/], ['Windows', /Windows/], ['Mac', /Macintosh/], ['Linux', /Linux/]]) || 'Unknown device';
+  const browser = pick([['Instagram', /Instagram/], ['Facebook', /FBAN|FBAV/], ['Edge', /Edg/], ['Opera', /OPR/], ['Samsung Internet', /SamsungBrowser/], ['Chrome', /Chrome|CriOS/], ['Firefox', /Firefox|FxiOS/], ['Safari', /Safari/]]) || 'other browser';
+  return `${device} · ${browser}`;
+}
+
 export default function AnalyticsPanel() {
   const [data, setData]       = useState(null);
   const [loading, setLoading] = useState(true);
@@ -170,14 +179,14 @@ export default function AnalyticsPanel() {
         <div className="flex items-start justify-between mb-6">
           <div>
             <h3 className="text-white font-semibold">
-              {tab === 'active' ? 'Daily Active Users' : 'New Signups Per Day'}
+              {tab === 'active' ? 'Daily Active Users' : 'New Visitors Per Day'}
             </h3>
             <p className="text-white/30 text-xs mt-0.5">Past 14 days</p>
           </div>
           <div className="flex gap-1.5 bg-white/[0.04] p-1 rounded-xl border border-white/[0.06]">
             {[
               { id: 'active', label: 'Active' },
-              { id: 'signups', label: 'Signups' },
+              { id: 'signups', label: 'New visitors' },
             ].map(t => (
               <button
                 key={t.id}
@@ -230,7 +239,7 @@ export default function AnalyticsPanel() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-white text-sm font-medium truncate">{u.uid?.startsWith('guest_') ? 'Guest Visitor' : (u.name || 'Anonymous')}</p>
-                    <p className="text-white/30 text-[11px] truncate">{u.email || 'No email'}</p>
+                    <p className="text-white/30 text-[11px] truncate">{u.email || deviceLabel(u.userAgent)}</p>
                   </div>
                   <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
                 </div>
@@ -246,7 +255,7 @@ export default function AnalyticsPanel() {
         {/* New signups breakdown */}
         <div className="bg-[#111] border border-white/[0.07] rounded-2xl p-5">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-white font-semibold text-sm">New Signups — Last 7 Days</h3>
+            <h3 className="text-white font-semibold text-sm">New Visitors — Last 7 Days</h3>
             <span className="bg-sky-500/10 text-sky-400 text-[11px] font-semibold px-2.5 py-1 rounded-full border border-sky-500/20">
               {data.newSignups.slice(-7).reduce((s, d) => s + d.count, 0)} total
             </span>
