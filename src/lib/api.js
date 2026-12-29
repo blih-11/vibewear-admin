@@ -262,3 +262,9 @@ export async function deleteLook(id) {
   const res = await fetch(`${BASE}/looks/${id}`, { method: 'DELETE', headers: adminHeaders() });
   return res.json();
 }
+
+// ── "All products" page order ───────────────────────────────────────────────
+export async function shuffleShopOrder() {
+  const res = await fetch(`${BASE}/shop-order`, { method: 'POST', headers: adminHeaders() });
+  return res.json();
+}

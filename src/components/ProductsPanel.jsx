@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { fetchProducts, deleteProduct, createProduct, updateProduct, setProductStock, setProductLimits, fetchCategories, setProductStudio } from '../lib/api';
+import { fetchProducts, deleteProduct, createProduct, updateProduct, setProductStock, setProductLimits, fetchCategories, setProductStudio, shuffleShopOrder } from '../lib/api';
 import { useCurrency } from '../context/CurrencyContext';
 import ProductFormModal from './ProductFormModal';
 
@@ -134,6 +134,21 @@ export default function ProductsPanel() {
     }
   };
 
+  const [shuffling, setShuffling] = useState(false);
+  const handleShuffle = async () => {
+    if (!window.confirm('Shuffle the order of the All Products page on the store? Every customer will see the new order.')) return;
+    setShuffling(true);
+    try {
+      const res = await shuffleShopOrder();
+      if (!res.success) throw new Error(res.message);
+      showToast('All Products page shuffled');
+    } catch (e) {
+      showToast(e.message || 'Could not shuffle', 'error');
+    } finally {
+      setShuffling(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -180,6 +195,12 @@ export default function ProductsPanel() {
               className="w-full sm:w-52 bg-white/[0.04] border border-white/[0.07] rounded-xl pl-9 pr-4 py-2 text-white text-xs placeholder-white/25 focus:outline-none focus:border-white/20 transition-colors"
             />
           </div>
+
+          {/* Reshuffle the store's All Products page */}
+          <button type="button" onClick={handleShuffle} disabled={shuffling} title="Shuffle the All Products page on the store"
+            className="px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors disabled:opacity-40">
+            {shuffling ? 'Shuffling…' : '🔀 Shuffle'}
+          </button>
 
           {/* View toggle */}
           <div className="flex bg-white/[0.04] border border-white/[0.07] rounded-xl p-1 gap-0.5">

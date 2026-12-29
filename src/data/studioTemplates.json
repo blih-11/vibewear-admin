@@ -53,6 +53,36 @@
       ]
     },
     {
+      "id": "shirtlong",
+      "slot": "top",
+      "include": [
+        "flannel",
+        "long sleeve button",
+        "long-sleeve button"
+      ],
+      "exclude": [
+        "jacket",
+        "hoodie",
+        "vest"
+      ]
+    },
+    {
+      "id": "shirt",
+      "slot": "top",
+      "include": [
+        "button up",
+        "button-up",
+        "button down",
+        "button-down",
+        "dress shirt"
+      ],
+      "exclude": [
+        "jacket",
+        "hoodie",
+        "vest"
+      ]
+    },
+    {
       "id": "longsleeve",
       "slot": "top",
       "include": [

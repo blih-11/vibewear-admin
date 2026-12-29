@@ -5,7 +5,7 @@ import studio from '../data/studioTemplates.json';
 export const TEMPLATES = studio.templates;
 export const TYPE_LABEL = {
   tee: 'Short sleeve', longsleeve: 'Long sleeve', tank: 'Sleeveless', hoodie: 'Hoodie',
-  jacket: 'Jacket', vest: 'Vest', crewneck: 'Crewneck', pants: 'Pants', shorts: 'Shorts',
+  jacket: 'Jacket', shirt: 'Short sleeve shirt', shirtlong: 'Long sleeve shirt', vest: 'Vest', crewneck: 'Crewneck', pants: 'Pants', shorts: 'Shorts',
 };
 export const parseTypes = (value) => String(value || '').split(',').map((s) => s.trim()).filter(Boolean);
 // Types that describe ONE garment together, e.g. Jacket + Sleeveless = a vest.
