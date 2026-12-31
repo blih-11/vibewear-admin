@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { lookupOrder, fetchRecentOrders, updateOrderStatus } from '../lib/api';
+import { lookupOrder, fetchRecentOrders, updateOrderStatus, setOrderShipping } from '../lib/api';
 import { useCurrency } from '../context/CurrencyContext';
 
 const CHANNEL_STYLE = {
@@ -27,8 +27,9 @@ function StatusBadge({ status }) {
   return <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border capitalize ${style}`}>{status}</span>;
 }
 
-function OrderDetail({ order, onClose, onStatusChange, updating }) {
+function OrderDetail({ order, onClose, onStatusChange, onShipping, updating, error }) {
   const { formatPrice } = useCurrency();
+  const [fee, setFee] = useState('');
   return (
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-[#0f0f0f] border border-white/[0.08] rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto">
@@ -42,6 +43,25 @@ function OrderDetail({ order, onClose, onStatusChange, updating }) {
           </div>
           <button onClick={onClose} className="text-white/40 hover:text-white text-xl leading-none">×</button>
         </div>
+
+        {error && <p className="px-6 pt-4 text-red-400 text-xs">{error}</p>}
+
+        {order.shippingPending && (
+          <div className="mx-6 mt-4 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4">
+            <p className="text-amber-300 text-xs mb-3">
+              No set shipping price for {order.customer?.country}. Contact the customer, then enter the price you agreed.
+            </p>
+            <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (fee !== '') onShipping(Number(fee)); }}>
+              <input type="number" min="0" step="0.01" value={fee} onChange={e => setFee(e.target.value)}
+                placeholder="Shipping (₵)" aria-label="Shipping price"
+                className="flex-1 min-w-0 bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-white/40" />
+              <button type="submit" disabled={updating || fee === ''}
+                className="px-4 py-2 rounded-lg text-xs font-semibold bg-white text-black disabled:opacity-40">
+                Save shipping
+              </button>
+            </form>
+          </div>
+        )}
 
         {/* Status actions */}
         <div className="flex flex-wrap gap-2 px-6 py-4 border-b border-white/[0.06]">
@@ -108,7 +128,7 @@ function OrderDetail({ order, onClose, onStatusChange, updating }) {
 
           <div className="border-t border-white/[0.06] pt-4 space-y-1.5 text-sm">
             <div className="flex justify-between text-white/50 text-xs"><span>Subtotal</span><span>{formatPrice(order.subtotal)}</span></div>
-            <div className="flex justify-between text-white/50 text-xs"><span>Shipping</span><span>{formatPrice(order.shipping)}</span></div>
+            <div className="flex justify-between text-white/50 text-xs"><span>Shipping</span><span>{order.shippingPending ? 'Not set yet' : formatPrice(order.shipping)}</span></div>
             <div className="flex justify-between text-white font-bold"><span>Total</span><span>{formatPrice(order.total)}</span></div>
           </div>
 
@@ -139,6 +159,20 @@ export default function OrdersPanel() {
       setOrders(list => list.map(o => o._id === res.order._id ? res.order : o));
     } else {
       setError(res.message || 'Failed to update order status');
+    }
+  };
+
+  const handleShipping = async (fee) => {
+    if (!selected) return;
+    setUpdating(true);
+    const res = await setOrderShipping(selected._id, fee);
+    setUpdating(false);
+    if (res.success) {
+      setError('');
+      setSelected(res.order);
+      setOrders(list => list.map(o => o._id === res.order._id ? res.order : o));
+    } else {
+      setError(res.message || 'Could not save the shipping price');
     }
   };
 
@@ -221,6 +255,9 @@ export default function OrdersPanel() {
                 <span className="text-white/60 text-xs flex-1 min-w-0 truncate">
                   {order.customer?.firstName} {order.customer?.lastName}
                 </span>
+                {order.shippingPending && order.status === 'pending' && (
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold border bg-amber-500/10 text-amber-400 border-amber-500/25">Needs shipping</span>
+                )}
                 <ChannelBadge channel={order.channel} />
                 <StatusBadge status={order.status} />
                 <span className="text-white/70 text-xs font-semibold flex-shrink-0 w-20 text-right">{formatPrice(order.total)}</span>
@@ -235,6 +272,8 @@ export default function OrdersPanel() {
           order={selected}
           onClose={() => setSelected(null)}
           onStatusChange={handleStatusChange}
+          onShipping={handleShipping}
+          error={error}
           updating={updating}
         />
       )}

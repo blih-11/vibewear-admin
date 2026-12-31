@@ -2,8 +2,22 @@ import { useState, useEffect } from 'react';
 import { fetchShipping, saveShipping } from '../lib/api';
 import { CURRENCY } from '../context/CurrencyContext';
 
+// Delivery zones. "price" is the Ghana price; the rest live in each range's "zones".
+const ZONES = [
+  { key: 'price',        name: 'Ghana',             covers: 'Ghana.' },
+  { key: 'westafrica',   name: 'West Africa',       covers: 'Nigeria, Côte d\'Ivoire, Togo, Benin, Burkina Faso, Senegal and the rest of the region.' },
+  { key: 'africa',       name: 'Rest of Africa',    covers: 'All other African countries.', fallback: true },
+  { key: 'europe',       name: 'Europe',            covers: 'Europe, including the UK.', fallback: true },
+  { key: 'northamerica', name: 'North America',     covers: 'US, Canada, Mexico, Central America and the Caribbean.', fallback: true },
+  { key: 'world',        name: 'Rest of the world', covers: 'Asia, the Middle East, South America, Australia and New Zealand.' },
+];
+const ABROAD = ZONES.slice(1).map(z => z.key);
+
 // Rows are kept as strings while typing so inputs can be cleared and retyped.
-const toRows = (tiers) => tiers.map(t => ({ maxKg: String(t.maxKg), price: String(t.price) }));
+const toRows = (tiers) => tiers.map(t => ({
+  maxKg: String(t.maxKg), price: String(t.price),
+  ...Object.fromEntries(ABROAD.map(k => [k, t.zones?.[k] ?? '']).map(([k, v]) => [k, String(v)])),
+}));
 const num = (v) => (v === '' ? NaN : Number(v));
 const sortRows = (rows) => [...rows].sort((a, b) => num(a.maxKg) - num(b.maxKg));
 const kg = (n) => (Number.isFinite(n) ? `${Math.round(n * 100) / 100}kg` : '?');
@@ -12,6 +26,7 @@ export default function ShippingPanel() {
   const [rows, setRows]       = useState([]);
   const [free, setFree]       = useState('');
   const [rate, setRate]       = useState('');   // price per kg typed by the admin
+  const [zone, setZone]       = useState('price'); // which zone's prices are being edited
   const [saved, setSaved]     = useState('');   // JSON snapshot of what's stored, to detect edits
   const [isDefault, setIsDefault] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -45,25 +60,28 @@ export default function ShippingPanel() {
 
   const priceFor = (maxKg, perKg) => String(Math.round(num(maxKg) * perKg * 100) / 100);
 
-  // The per-kg price the ranges currently follow, or null if they were priced by hand
+  const active = ZONES.find(z => z.key === zone);
+
+  // The per-kg price this zone's ranges currently follow, or null if they were priced by hand
   const currentRate = (() => {
     if (!rows.length) return null;
-    const first = Math.round((num(rows[0].price) / num(rows[0].maxKg)) * 100) / 100;
-    return Number.isFinite(first) && rows.every(r => num(r.price) === Number(priceFor(r.maxKg, first))) ? first : null;
+    const first = Math.round((num(rows[0][zone]) / num(rows[0].maxKg)) * 100) / 100;
+    return Number.isFinite(first) && rows.every(r => num(r[zone]) === Number(priceFor(r.maxKg, first))) ? first : null;
   })();
 
   const applyRate = () => {
     if (!(num(rate) >= 0)) return;
-    setRows(rs => rs.map(r => ({ ...r, price: num(r.maxKg) > 0 ? priceFor(r.maxKg, num(rate)) : r.price })));
+    setRows(rs => rs.map(r => ({ ...r, [zone]: num(r.maxKg) > 0 ? priceFor(r.maxKg, num(rate)) : r[zone] })));
     setRate('');
-    showToast('Prices updated. Press Save to keep them.');
+    showToast(`${active.name} prices updated. Press Save to keep them.`);
   };
 
   const addRow = () => {
     const sorted = sortRows(rows);
     const last = sorted[sorted.length - 1];
     const nextKg = last ? Math.round((num(last.maxKg) + 1) * 100) / 100 : 2;
-    setRows([...sorted, { maxKg: String(nextKg), price: currentRate !== null ? priceFor(nextKg, currentRate) : last ? last.price : '' }]);
+    // The new range starts with the prices of the one before it.
+    setRows([...sorted, { ...(last || toRows([{ maxKg: nextKg, price: '' }])[0]), maxKg: String(nextKg) }]);
   };
 
   const removeRow = (i) => setRows(rs => rs.filter((_, idx) => idx !== i));
@@ -73,7 +91,8 @@ export default function ShippingPanel() {
     if (rows.length === 0) return 'Add at least one weight range.';
     for (const r of rows) {
       if (!(num(r.maxKg) > 0)) return 'Every range needs a weight above 0.';
-      if (!(num(r.price) >= 0)) return 'Every range needs a price (0 or more).';
+      if (!(num(r.price) >= 0)) return 'Every range needs a Ghana price (0 or more).';
+      if (ABROAD.some(k => r[k] !== '' && !(num(r[k]) >= 0))) return 'Prices outside Ghana must be 0 or more, or blank.';
     }
     const ws = rows.map(r => num(r.maxKg));
     if (new Set(ws).size !== ws.length) return 'Two ranges end at the same weight. Each weight must be different.';
@@ -86,7 +105,10 @@ export default function ShippingPanel() {
     setSaving(true);
     try {
       const res = await saveShipping({
-        tiers: sortRows(rows).map(r => ({ maxKg: num(r.maxKg), price: num(r.price) })),
+        tiers: sortRows(rows).map(r => ({
+          maxKg: num(r.maxKg), price: num(r.price),
+          zones: Object.fromEntries(ABROAD.map(k => [k, r[k] === '' ? null : num(r[k])])),
+        })),
         freeShippingThreshold: free === '' ? 0 : num(free),
       });
       if (!res.success) throw new Error(res.message || 'Could not save');
@@ -116,8 +138,30 @@ export default function ShippingPanel() {
       <p className="text-white/40 text-sm">
         Set a shipping price for each weight range. Each range starts where the one before it ends, and a
         cart whose weight falls inside a range pays that range's price. Customers can also pick a different
-        range at checkout. Prices are in {CURRENCY.name} ({CURRENCY.symbol}).
+        range at checkout. The country being delivered to decides which zone's price applies. Prices are
+        in {CURRENCY.name} ({CURRENCY.symbol}).
       </p>
+
+      {/* Zone picker */}
+      <div>
+        <div className="flex flex-wrap gap-2">
+          {ZONES.map(z => {
+            const filled = rows.length > 0 && rows.every(r => r[z.key] !== '');
+            return (
+              <button key={z.key} type="button" onClick={() => { setZone(z.key); setRate(''); }} aria-pressed={zone === z.key}
+                className={`rounded-lg px-3.5 py-2 text-sm border ${zone === z.key ? 'bg-white text-black border-white' : 'text-white/70 border-white/15 hover:border-white/40'}`}>
+                {z.name}{filled ? ' ✓' : ''}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-white/40 text-xs mt-2">
+          {active.covers}{' '}
+          {zone !== 'price' && (active.fallback
+            ? 'Leave a price blank to use the Rest of the world price.'
+            : 'While a price is blank, customers there are asked to message you instead of paying online.')}
+        </p>
+      </div>
 
       {isDefault && (
         <div className="bg-yellow-500/10 border border-yellow-500/20 text-yellow-300 text-sm rounded-xl px-4 py-3">
@@ -133,8 +177,8 @@ export default function ShippingPanel() {
 
       {/* Free shipping */}
       <div className="bg-white/5 border border-white/10 rounded-xl p-4">
-        <label className="block text-white text-sm font-semibold mb-1">Free shipping from</label>
-        <p className="text-white/40 text-xs mb-3">Orders with a subtotal at or above this amount ship free. Leave at 0 to turn free shipping off.</p>
+        <label className="block text-white text-sm font-semibold mb-1">Free shipping from (Ghana only)</label>
+        <p className="text-white/40 text-xs mb-3">Orders delivered in Ghana with a subtotal at or above this amount ship free. Leave at 0 to turn free shipping off.</p>
         <div className="flex items-center gap-2 max-w-xs">
           <span className="text-white/50 text-sm">{CURRENCY.symbol}</span>
           <input type="number" min="0" step="1" value={free} onChange={e => setFree(e.target.value)} className={inputCls} />
@@ -143,7 +187,7 @@ export default function ShippingPanel() {
 
       {/* Price per kg */}
       <div className="bg-white/5 border border-white/10 rounded-xl p-4">
-        <label className="block text-white text-sm font-semibold mb-1">Price per kg</label>
+        <label className="block text-white text-sm font-semibold mb-1">Price per kg: {active.name}</label>
         <p className="text-white/40 text-xs mb-3">
           Sets every range below to its upper weight × this price. You can still edit any range by hand.
           {currentRate !== null ? ` Current: ${CURRENCY.symbol}${currentRate} per kg.` : ' Current ranges have custom prices.'}
@@ -165,7 +209,7 @@ export default function ShippingPanel() {
       {/* Ranges */}
       <div className="bg-white/5 border border-white/10 rounded-xl p-4">
         <div className="hidden sm:grid grid-cols-[1fr_130px_130px_40px] gap-3 text-white/40 text-[11px] uppercase tracking-wider px-1 mb-2">
-          <span>Weight range</span><span>Up to (kg)</span><span>Price ({CURRENCY.symbol})</span><span />
+          <span>Weight range</span><span>Up to (kg)</span><span>{active.name} ({CURRENCY.symbol})</span><span />
         </div>
 
         <div className="space-y-2">
@@ -178,8 +222,9 @@ export default function ShippingPanel() {
                 <input type="number" min="0.1" step="0.5" value={r.maxKg} aria-label="Up to kg"
                   onChange={e => edit(i, 'maxKg', e.target.value)}
                   onBlur={() => setRows(rs => sortRows(rs))} className={inputCls} />
-                <input type="number" min="0" step="1" value={r.price} aria-label="Price"
-                  onChange={e => edit(i, 'price', e.target.value)} className={inputCls} />
+                <input type="number" min="0" step="1" value={r[zone]} aria-label={`${active.name} price`}
+                  placeholder={zone === 'price' ? '' : active.fallback && r.world !== '' ? r.world : 'not set'}
+                  onChange={e => edit(i, zone, e.target.value)} className={inputCls} />
                 <button type="button" onClick={() => removeRow(i)} aria-label="Remove range"
                   className="text-white/30 hover:text-red-400 text-xl leading-none">×</button>
               </div>

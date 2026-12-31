@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { fetchProducts, updateProduct } from '../lib/api';
+import { fetchProducts, updateProduct, fetchShopOrder, shuffleShopOrder, unshuffleShopOrder } from '../lib/api';
 import { useCurrency } from '../context/CurrencyContext';
 import { cleanSizes } from '../lib/sizes';
 import { positionOf, sortBySection, tagsWithPosition } from '../lib/sectionOrder';
@@ -13,6 +13,8 @@ function imgSrc(p) {
 
 // Mirrors the exact section → tag mapping (and fallback behavior) used in the
 // storefront's Home.jsx, so what's shown here always matches what customers see.
+const CAN_SHUFFLE = ['new-arrivals', 'curated-for-you', 'top-products'];
+
 const HOME_SECTIONS = [
   {
     slug: 'new-arrivals',
@@ -84,6 +86,11 @@ export default function SectionsPanel() {
   const [picks, setPicks]       = useState({}); // "add a product" choices, by section slug
   const [toast, setToast]       = useState(null);
   const { formatPrice } = useCurrency();
+  const [shuffles, setShuffles] = useState({}); // which sections are shuffled on the store
+
+  useEffect(() => {
+    fetchShopOrder().then(res => { if (res.success) setShuffles(res.sections || {}); }).catch(() => {});
+  }, []);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -101,6 +108,20 @@ export default function SectionsPanel() {
   const showToast = (msg, type = 'success') => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 2500);
+  };
+
+  const changeShuffle = async (section, shuffle) => {
+    setSaving(true);
+    try {
+      const res = await (shuffle ? shuffleShopOrder : unshuffleShopOrder)(section.slug);
+      if (!res.success) throw new Error(res.message || 'Could not change the order');
+      setShuffles(res.sections || {});
+      showToast(shuffle ? `${section.label} shuffled` : `${section.label} is back to your order`);
+    } catch (err) {
+      showToast(err.message || 'Could not change the order', 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Puts `productId` at `position` (1-based) in a section, or takes it out (position null),
@@ -126,6 +147,11 @@ export default function SectionsPanel() {
         const others = (p.category || []).filter(c => c !== slug);
         const res = await updateProduct(p._id, productForm(p, at ? [...others, slug] : others, tagsWithPosition(p, slug, at)));
         if (!res.success) throw new Error(res.message || 'Could not update product');
+      }
+      // Arranging by hand replaces a shuffle, otherwise the new position would not show
+      if (position && shuffles[slug]?.seed) {
+        const res = await unshuffleShopOrder(slug);
+        if (res.success) setShuffles(res.sections || {});
       }
       showToast(position ? 'Section updated' : 'Removed from section');
     } catch (err) {
@@ -184,6 +210,20 @@ export default function SectionsPanel() {
                 <h3 className="text-white font-bold text-sm">{section.label}</h3>
                 <p className="text-white/25 text-[11px] mt-0.5">Tag: <code className="text-white/40">{section.slug}</code></p>
               </div>
+              {CAN_SHUFFLE.includes(section.slug) && (
+                <div className="flex items-center gap-2 ml-auto">
+                  {shuffles[section.slug]?.seed && (
+                    <button type="button" disabled={saving} onClick={() => changeShuffle(section, false)}
+                      className="px-3 py-1.5 rounded-lg text-[11px] text-white/50 hover:text-white disabled:opacity-40">
+                      Use my order
+                    </button>
+                  )}
+                  <button type="button" disabled={saving} onClick={() => changeShuffle(section, true)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-black disabled:opacity-40">
+                    🔀 Shuffle
+                  </button>
+                </div>
+              )}
               <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
                 isUsingFallback ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
               }`}>
@@ -198,6 +238,9 @@ export default function SectionsPanel() {
             )}
 
             <div className="p-5">
+              {shuffles[section.slug]?.seed && (
+                <p className="text-emerald-400/80 text-[11.5px] mb-3">Shuffled on the store. The list below shows your own order.</p>
+              )}
               <div className="flex flex-wrap gap-2 mb-4">
                 <select value={pick.id || ''} onChange={e => setPick({ id: e.target.value })}
                   className="flex-1 min-w-0 bg-[#111] border border-white/10 rounded-lg px-3 py-2 text-xs text-white">

@@ -204,6 +204,16 @@ export async function updateOrderStatus(id, status) {
   });
   return res.json();
 }
+// For orders from countries with no set shipping price
+export async function setOrderShipping(id, shipping) {
+  const res = await fetch(`${BASE}/orders/${id}`, {
+    method: 'PUT',
+    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ shipping }),
+  });
+  return res.json();
+}
+
 // ── Fits (curated bundles of existing products) ───────────────────────────────
 export async function fetchFits() {
   // ?all=true so hidden fits still show up here to be toggled back on
@@ -264,7 +274,18 @@ export async function deleteLook(id) {
 }
 
 // ── "All products" page order ───────────────────────────────────────────────
-export async function shuffleShopOrder() {
-  const res = await fetch(`${BASE}/shop-order`, { method: 'POST', headers: adminHeaders() });
+// area: 'main' (All Products) or a home section such as 'new-arrivals'
+export async function shuffleShopOrder(area = 'main') {
+  const res = await fetch(`${BASE}/shop-order`, { method: 'POST', headers: { ...adminHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ area }) });
+  return res.json();
+}
+
+export async function unshuffleShopOrder(area) {
+  const res = await fetch(`${BASE}/shop-order`, { method: 'DELETE', headers: { ...adminHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ area }) });
+  return res.json();
+}
+
+export async function fetchShopOrder() {
+  const res = await fetch(`${BASE}/shop-order`);
   return res.json();
 }
